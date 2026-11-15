@@ -1,0 +1,3 @@
+git/github/sqlite/sqlite/3cd92ce875fd4e5601e535c35fef33494a6684e3
+git/github/nlohmann/json/bc889afb4c5bf1c0d8ee29ef35eaaf4c8bef8a5d
+git/github/google/googletest/f8d7d77c06936315286eb55f8de22cd23c188571
