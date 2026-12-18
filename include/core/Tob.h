@@ -162,3 +162,10 @@ std::chrono::system_clock::time_point str2time(const std::string& dateStr);
 std::string time2str(const std::chrono::system_clock::time_point& tp, const std::string& format = DEFAULT_TIME_FORMAT);
 
 } // namespace ai::tambo::tmodeler
+
+// Packages alignés sur TModeler Kotlin (ai.tambo.tmodeler.*) : même chemin qu'en Kotlin, ex. ai::tambo::tmodeler::core::Log
+namespace ai::tambo::tmodeler::core {
+    using ::ai::tambo::tmodeler::Log;
+    using ::ai::tambo::tmodeler::Tob;
+    using ::ai::tambo::tmodeler::to;
+}

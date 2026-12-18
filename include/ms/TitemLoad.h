@@ -31,3 +31,8 @@ public:
 };
 
 } // namespace ai::tambo::tmodeler
+
+// Packages alignés sur TModeler Kotlin (ai.tambo.tmodeler.*) : même chemin qu'en Kotlin, ex. ai::tambo::tmodeler::ms::TitemLoad
+namespace ai::tambo::tmodeler::ms {
+    using ::ai::tambo::tmodeler::TitemLoad;
+}

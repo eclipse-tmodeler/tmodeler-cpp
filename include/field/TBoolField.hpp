@@ -67,3 +67,8 @@ public:
 };
 
 } // namespace ai::tambo::tmodeler
+
+// Packages alignés sur TModeler Kotlin (ai.tambo.tmodeler.*) : même chemin qu'en Kotlin, ex. ai::tambo::tmodeler::field::advanced::BoolField
+namespace ai::tambo::tmodeler::field::advanced {
+    using ::ai::tambo::tmodeler::BoolField;
+}

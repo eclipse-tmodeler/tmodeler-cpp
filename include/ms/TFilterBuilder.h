@@ -108,4 +108,15 @@ public:
 
 
 } // namespace ai::tambo::tmodeler
+
+// Packages alignés sur TModeler Kotlin (ai.tambo.tmodeler.*) : même chemin qu'en Kotlin, ex. ai::tambo::tmodeler::ms::filter::JoinClause
+namespace ai::tambo::tmodeler::ms::filter {
+    using ::ai::tambo::tmodeler::JoinClause;
+    using ::ai::tambo::tmodeler::JoinType;
+    using ::ai::tambo::tmodeler::OrderByClause;
+    using ::ai::tambo::tmodeler::SelectClause;
+    using ::ai::tambo::tmodeler::TFilterBuilder;
+    using ::ai::tambo::tmodeler::WhereCondition;
+}
+
 #endif // TFILTERBUILDER_H

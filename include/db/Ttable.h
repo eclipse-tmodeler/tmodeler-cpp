@@ -140,3 +140,10 @@ public:
 };
 
 } // namespace ai::tambo::tmodeler
+
+// Packages alignés sur TModeler Kotlin (ai.tambo.tmodeler.*) : même chemin qu'en Kotlin, ex. ai::tambo::tmodeler::db::Ttable
+namespace ai::tambo::tmodeler::db {
+    using ::ai::tambo::tmodeler::Ttable;
+    using ::ai::tambo::tmodeler::TtableDriver;
+    using ::ai::tambo::tmodeler::TtableField;
+}

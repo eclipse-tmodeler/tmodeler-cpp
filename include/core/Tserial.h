@@ -55,4 +55,11 @@ public:
 
 
 } // namespace ai::tambo::tmodeler
+
+// Packages alignés sur TModeler Kotlin (ai.tambo.tmodeler.*) : même chemin qu'en Kotlin, ex. ai::tambo::tmodeler::core::Json
+namespace ai::tambo::tmodeler::core {
+    using ::ai::tambo::tmodeler::Json;
+    using ::ai::tambo::tmodeler::Tserial;
+}
+
 #endif // Tserial_H

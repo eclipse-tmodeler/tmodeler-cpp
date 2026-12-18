@@ -45,4 +45,10 @@ public:
 
 
 } // namespace ai::tambo::tmodeler
+
+// Packages alignés sur TModeler Kotlin (ai.tambo.tmodeler.*) : même chemin qu'en Kotlin, ex. ai::tambo::tmodeler::modeler::TM
+namespace ai::tambo::tmodeler::modeler {
+    using ::ai::tambo::tmodeler::TM;
+}
+
 #endif // TM_H

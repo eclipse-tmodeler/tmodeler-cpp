@@ -14,6 +14,8 @@
 #include <QVariantMap>
 #include "TViewModel.hpp"
 
+namespace ai::tambo::tmodeler {
+
 
 template<typename T>
 class TItem : public QObject {
@@ -33,3 +35,5 @@ protected:
     int m_index;
     TViewModel<T>* m_viewModel;
 };
+
+} // namespace ai::tambo::tmodeler

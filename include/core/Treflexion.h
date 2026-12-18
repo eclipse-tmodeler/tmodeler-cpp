@@ -31,4 +31,10 @@ public:
 
 
 } // namespace ai::tambo::tmodeler
+
+// Packages alignés sur TModeler Kotlin (ai.tambo.tmodeler.*) : même chemin qu'en Kotlin, ex. ai::tambo::tmodeler::core::Treflexion
+namespace ai::tambo::tmodeler::core {
+    using ::ai::tambo::tmodeler::Treflexion;
+}
+
 #endif // TOBSERVER_H

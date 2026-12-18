@@ -17,37 +17,37 @@
 #include "model/TMserializer.h"
 
 
-#define TMClass Tclass::with(*this)
+#define TMClass ::ai::tambo::tmodeler::Tclass::with(*this)
 #define TModelSuper &(TModel::clazz())
 #define TMSuper(T) &(T::clazz())
 #define TM_super(T) &(T::clazz())
 
 #define TM_SCHEMA(CLASSNAME, PACKAGE, ...) \
 private: \
-    Tclass _class = TMClass; \
+    ::ai::tambo::tmodeler::Tclass _class = TMClass; \
 public: \
-    static Tms<CLASSNAME> tms; \
-    Tclass& clazz() override { \
+    static ::ai::tambo::tmodeler::Tms<CLASSNAME> tms; \
+    ::ai::tambo::tmodeler::Tclass& clazz() override { \
         return _class.super(TModelSuper).package(PACKAGE).fields(__VA_ARGS__); \
     }
 
 #define TM_MANAGER(CLASSNAME) \
-    Tms<CLASSNAME> CLASSNAME::tms;
+    ::ai::tambo::tmodeler::Tms<CLASSNAME> CLASSNAME::tms;
 
 #define TM_SCHEMA_EXPLICIT(SUPERCLASS, CLASSNAME, PACKAGE, ...) \
 private: \
-    Tclass _class = TMClass; \
+    ::ai::tambo::tmodeler::Tclass _class = TMClass; \
 public: \
-    static Tms<CLASSNAME> tms; \
-    Tclass& clazz() override { \
+    static ::ai::tambo::tmodeler::Tms<CLASSNAME> tms; \
+    ::ai::tambo::tmodeler::Tclass& clazz() override { \
         return _class.super(SUPERCLASS).package(PACKAGE).fields(__VA_ARGS__); \
     }
 
 #define TM_SERIAL(SERIAL_EXPR) \
 protected: \
-    TMserial _serializer = SERIAL_EXPR; \
+    ::ai::tambo::tmodeler::TMserial _serializer = SERIAL_EXPR; \
 public: \
-    Tserial& serial() override { \
+    ::ai::tambo::tmodeler::Tserial& serial() override { \
         return _serializer; \
     }
 
@@ -109,3 +109,8 @@ private:
 };
 
 } // namespace ai::tambo::tmodeler
+
+// Packages alignés sur TModeler Kotlin (ai.tambo.tmodeler.*) : même chemin qu'en Kotlin, ex. ai::tambo::tmodeler::model::TModel
+namespace ai::tambo::tmodeler::model {
+    using ::ai::tambo::tmodeler::TModel;
+}

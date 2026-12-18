@@ -23,3 +23,8 @@ class TMserial : public Tserial {
 };
 
 } // namespace ai::tambo::tmodeler
+
+// Packages alignés sur TModeler Kotlin (ai.tambo.tmodeler.*) : même chemin qu'en Kotlin, ex. ai::tambo::tmodeler::model::TMserial
+namespace ai::tambo::tmodeler::model {
+    using ::ai::tambo::tmodeler::TMserial;
+}

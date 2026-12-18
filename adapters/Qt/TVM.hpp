@@ -33,7 +33,7 @@ Q_PROPERTY(QVariantMap data READ get WRITE set) \
     public: \
     using TViewModel::TViewModel; \
 \
-    Tlist<Type> all(){ \
+    ::ai::tambo::tmodeler::Tlist<Type> all(){ \
         return TViewModel::all(); \
 } \
 \
@@ -102,7 +102,7 @@ Q_PROPERTY(QVariantMap data READ get WRITE set) \
     public: \
     using TViewModel::TViewModel; \
 \
-    Tlist<Type> all(){ \
+    ::ai::tambo::tmodeler::Tlist<Type> all(){ \
         return TViewModel::all(); \
 } \
 \
@@ -160,7 +160,7 @@ Q_PROPERTY(QVariantMap data READ get WRITE set) \
 public:                                                                       \
     using TViewModel::TViewModel;                                             \
                                                                               \
-    Tlist<T> all() {                                                          \
+    ::ai::tambo::tmodeler::Tlist<T> all() {                                                          \
         return TViewModel::all();                                             \
 }                                                                         \
                                                                               \

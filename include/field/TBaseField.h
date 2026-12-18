@@ -147,3 +147,11 @@ public:
 };
 
 } // namespace ai::tambo::tmodeler
+
+// Packages alignés sur TModeler Kotlin (ai.tambo.tmodeler.*) : même chemin qu'en Kotlin, ex. ai::tambo::tmodeler::field::base::BaseField
+namespace ai::tambo::tmodeler::field::base {
+    using ::ai::tambo::tmodeler::BaseField;
+    using ::ai::tambo::tmodeler::TF;
+    using ::ai::tambo::tmodeler::TFconstraints;
+    using ::ai::tambo::tmodeler::TFtype;
+}

@@ -30,3 +30,8 @@ public:
 void test_sqlite_and_spatialite();
 
 } // namespace ai::tambo::tmodeler
+
+// Packages alignés sur TModeler Kotlin (ai.tambo.tmodeler.*) : même chemin qu'en Kotlin, ex. ai::tambo::tmodeler::db::TspatialiteDriver
+namespace ai::tambo::tmodeler::db {
+    using ::ai::tambo::tmodeler::TspatialiteDriver;
+}

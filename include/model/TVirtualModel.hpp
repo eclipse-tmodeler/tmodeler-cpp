@@ -20,3 +20,8 @@ class TVirtualModel {
 };
 
 } // namespace ai::tambo::tmodeler
+
+// Packages alignés sur TModeler Kotlin (ai.tambo.tmodeler.*) : même chemin qu'en Kotlin, ex. ai::tambo::tmodeler::model::TVirtualModel
+namespace ai::tambo::tmodeler::model {
+    using ::ai::tambo::tmodeler::TVirtualModel;
+}

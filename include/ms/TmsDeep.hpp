@@ -154,3 +154,8 @@ bool Tms<Ts...>::migrate()
 }
 
 } // namespace ai::tambo::tmodeler
+
+// Packages alignés sur TModeler Kotlin (ai.tambo.tmodeler.*) : même chemin qu'en Kotlin, ex. ai::tambo::tmodeler::ms::ext::TmsDeep
+namespace ai::tambo::tmodeler::ms::ext {
+    using ::ai::tambo::tmodeler::TmsDeep;
+}

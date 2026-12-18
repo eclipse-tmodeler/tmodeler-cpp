@@ -42,3 +42,8 @@ public:
 };
 
 } // namespace ai::tambo::tmodeler
+
+// Packages alignés sur TModeler Kotlin (ai.tambo.tmodeler.*) : même chemin qu'en Kotlin, ex. ai::tambo::tmodeler::db::TsqliteDriver
+namespace ai::tambo::tmodeler::db {
+    using ::ai::tambo::tmodeler::TsqliteDriver;
+}

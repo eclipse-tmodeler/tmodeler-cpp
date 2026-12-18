@@ -142,3 +142,10 @@ std::string vectorToString(const std::vector<double>& vec);
 std::string vectorToString(const std::vector<int>& vec);
 
 } // namespace ai::tambo::tmodeler
+
+// Packages alignés sur TModeler Kotlin (ai.tambo.tmodeler.*) : même chemin qu'en Kotlin, ex. ai::tambo::tmodeler::field::operation::Operator
+namespace ai::tambo::tmodeler::field::operation {
+    using ::ai::tambo::tmodeler::Operator;
+    using ::ai::tambo::tmodeler::Tx;
+    using ::ai::tambo::tmodeler::ValueVariant;
+}

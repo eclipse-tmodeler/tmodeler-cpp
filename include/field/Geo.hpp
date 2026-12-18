@@ -428,3 +428,14 @@ public:
 };
 
 } // namespace ai::tambo::tmodeler
+
+// Packages alignés sur TModeler Kotlin (ai.tambo.tmodeler.*) : même chemin qu'en Kotlin, ex. ai::tambo::tmodeler::field::utils::geometry::DrawingStyle
+namespace ai::tambo::tmodeler::field::utils::geometry {
+    using ::ai::tambo::tmodeler::DrawingStyle;
+    using ::ai::tambo::tmodeler::Line;
+    using ::ai::tambo::tmodeler::MultiPolygon;
+    using ::ai::tambo::tmodeler::Rect;
+    using ::ai::tambo::tmodeler::Spot;
+    using ::ai::tambo::tmodeler::TGeo;
+    using ::ai::tambo::tmodeler::TPolygon;
+}

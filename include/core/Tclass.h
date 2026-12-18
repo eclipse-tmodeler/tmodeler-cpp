@@ -115,4 +115,11 @@ private:
 
 
 } // namespace ai::tambo::tmodeler
+
+// Packages alignés sur TModeler Kotlin (ai.tambo.tmodeler.*) : même chemin qu'en Kotlin, ex. ai::tambo::tmodeler::core::AnyList
+namespace ai::tambo::tmodeler::core {
+    using ::ai::tambo::tmodeler::AnyList;
+    using ::ai::tambo::tmodeler::Tclass;
+}
+
 #endif // TCLASS_H

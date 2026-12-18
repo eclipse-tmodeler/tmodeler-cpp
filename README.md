@@ -93,15 +93,33 @@ include(FetchContent)
 FetchContent_Declare(
     TModeler
     GIT_REPOSITORY https://github.com/eclipse-tmodeler/tmodeler-cpp.git
-    GIT_TAG main
+    GIT_TAG v1.0.0
 )
 
 FetchContent_MakeAvailable(TModeler)
 
 target_link_libraries(${PROJECT_NAME}
-    PRIVATE TModeler
+    PRIVATE TModeler::TModeler
 )
 ```
+
+Always pin a release tag (`v1.0.0`), never `main`. TModeler is built from source by CMake the first time, with the compiler of your project (GCC, Clang, MinGW, MSVC), then cached. The Qt/QML adapter is available as the `TModelerQtAdapter` target.
+
+### Namespaces
+
+All classes live in `ai::tambo::tmodeler`. They are also exposed under the same packages as the Kotlin version of TModeler, so a type has the same path everywhere:
+
+```cpp
+using ai::tambo::tmodeler::model::TModel;            // ai.tambo.tmodeler.model.TModel
+using ai::tambo::tmodeler::field::common::TextField; // ai.tambo.tmodeler.field.common.TextField
+using ai::tambo::tmodeler::modeler::TModeler;        // ai.tambo.tmodeler.modeler.TModeler
+using ai::tambo::tmodeler::db::Tdb;                  // ai.tambo.tmodeler.db.Tdb
+
+// or everything at once
+using namespace ai::tambo::tmodeler;
+```
+
+The macros (`TM_SCHEMA`, `TM_MANAGER`, `TF`, `TM_QML_VM`...) work from any namespace.
 
 ### Geospatial Dependencies
 

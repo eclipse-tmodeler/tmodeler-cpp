@@ -30,6 +30,8 @@
 #include <QModelIndex>
 #include <string>
 
+namespace ai::tambo::tmodeler {
+
 
 template<typename T>
 class TItem;
@@ -355,4 +357,4 @@ protected:
     std::map<std::string, int> m_roleNames;
 };
 
-
+} // namespace ai::tambo::tmodeler
