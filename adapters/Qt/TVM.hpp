@@ -8,189 +8,50 @@
  * SPDX-License-Identifier: EPL-2.0
  */
 
-#ifndef TVM_HPP
-#define TVM_HPP
+#pragma once
 
-#include "TViewModel.hpp"
 #include "TItem.hpp"
+#include "TViewModel.hpp"
 
+// moc ne lit pas les classes à paramètres : ces macros écrivent, dans la classe de l'application, ce que QML doit voir.
 
-
+/** Une ligne tenue par QML : `class NoteItem : public TItem<Note> { Q_OBJECT TM_QML_ITEM };` */
 #define TM_QML_ITEM \
-Q_PROPERTY(QVariantMap data READ get WRITE set) \
+    Q_PROPERTY(QVariantMap data READ get WRITE set) \
+    public: \
     Q_INVOKABLE QVariantMap get() const { return TItem::get(); } \
     Q_INVOKABLE void set(const QVariantMap& data) { TItem::set(data); } \
     using TItem::TItem;
 
-
+/** À écrire sous `signals:`, avec `TM_QML_VM_COMPLETED`. */
 #define TM_QML_SIGNALS \
     void errorOccurred(const QString& message); \
     void countChanged();
 
-
+/** Une table dans une liste : `class NoteViewModel : public TViewModel<Note> { Q_OBJECT TM_QML_VM(Note, NoteItem) };` */
 #define TM_QML_VM(Type, ItemType) \
-\
     public: \
     using TViewModel::TViewModel; \
-\
-    ::ai::tambo::tmodeler::Tlist<Type> all(){ \
-        return TViewModel::all(); \
-} \
-\
-    Q_INVOKABLE QVariantMap data(int index) { \
-        return TViewModel::data(index); \
-} \
-\
-    Q_INVOKABLE bool create(const QVariantMap& data) { \
-        return TViewModel::create(data); \
-} \
-\
-    Q_INVOKABLE bool update(int index, const QVariantMap& data) { \
-        return TViewModel::update(index, data); \
-} \
-\
-    Q_INVOKABLE bool remove(int index) { \
-        return TViewModel::remove(index); \
-} \
-\
-    Q_INVOKABLE int count() const { \
-        return TViewModel::count(); \
-} \
-\
-    Q_INVOKABLE void refresh() { \
-        TViewModel::refresh(); \
-} \
-\
-    Q_INVOKABLE QObject* get(int index) { \
-        return TViewModel::get<ItemType>(index); \
-} \
-\
-    Q_INVOKABLE bool isEmpty() const { \
-        return TViewModel::isEmpty(); \
-} \
-\
-    Q_INVOKABLE int indexOf(int key) const { \
-        return TViewModel::indexOf(key); \
-} \
-\
-    Q_INVOKABLE QVariant field(int index, const QString& name) const { \
-        return TViewModel::field(index, name); \
-} \
-\
-    Q_INVOKABLE void filter(const QString& key, const QVariant& value) { \
-        TViewModel::filter(key, value); \
-} \
-\
-    Q_INVOKABLE void loadMore(int offset, int limit) { \
-        TViewModel::loadMore(offset, limit); \
-}
+    using TViewModel::data; \
+    Q_INVOKABLE QVariantMap data(int index) { return TViewModel::data(index); } \
+    Q_INVOKABLE bool create(const QVariantMap& data) { return TViewModel::create(data); } \
+    Q_INVOKABLE bool update(int index, const QVariantMap& data) { return TViewModel::update(index, data); } \
+    Q_INVOKABLE bool remove(int index) { return TViewModel::remove(index); } \
+    Q_INVOKABLE int count() const { return TViewModel::count(); } \
+    Q_INVOKABLE void refresh() { TViewModel::refresh(); } \
+    Q_INVOKABLE QObject* get(int index) { return TViewModel::template get<ItemType>(index); } \
+    Q_INVOKABLE bool isEmpty() const { return TViewModel::isEmpty(); } \
+    Q_INVOKABLE int indexOf(int key) const { return TViewModel::indexOf(key); } \
+    Q_INVOKABLE QVariant field(int index, const QString& name) const { return TViewModel::field(index, name); } \
+    Q_INVOKABLE void filter(const QString& key, const QVariant& value) { TViewModel::filter(key, value); } \
+    Q_INVOKABLE void loadMore(int offset, int limit) { TViewModel::loadMore(offset, limit); }
 
-
+/** Le même, avec ses signaux : `errorOccurred` dit pourquoi une écriture est refusée, `countChanged` que le nombre de lignes a changé. */
 #define TM_QML_VM_COMPLETED(Type, ItemType) \
-\
     protected: \
-    void emit_dataChanged(const QModelIndex &topLeft, const QModelIndex &bottomRight, const QVector<int> &roles = QVector<int>()){ \
-        emit dataChanged(topLeft, bottomRight, roles); \
-} \
-    void emit_errorOccurred(const QString& message){ \
-        emit errorOccurred(message); \
-} \
-    void emit_countChanged(){ \
-        emit countChanged(); \
-} \
-\
-    public: \
-    using TViewModel::TViewModel; \
-\
-    ::ai::tambo::tmodeler::Tlist<Type> all(){ \
-        return TViewModel::all(); \
-} \
-\
-    Q_INVOKABLE QVariantMap data(int index) { \
-        return TViewModel::data(index); \
-} \
-\
-    Q_INVOKABLE bool create(const QVariantMap& data) { \
-        return TViewModel::create(data); \
-} \
-\
-    Q_INVOKABLE bool update(int index, const QVariantMap& data) { \
-        return TViewModel::update(index, data); \
-} \
-\
-    Q_INVOKABLE bool remove(int index) { \
-        return TViewModel::remove(index); \
-} \
-\
-    Q_INVOKABLE int count() const { \
-        return TViewModel::count(); \
-} \
-\
-    Q_INVOKABLE void refresh() { \
-        TViewModel::refresh(); \
-} \
-\
-    Q_INVOKABLE QObject* get(int index) { \
-        return TViewModel::get<ItemType>(index); \
-} \
-\
-    Q_INVOKABLE bool isEmpty() const { \
-        return TViewModel::isEmpty(); \
-} \
-\
-    Q_INVOKABLE int indexOf(int key) const { \
-        return TViewModel::indexOf(key); \
-} \
-\
-    Q_INVOKABLE QVariant field(int index, const QString& name) const { \
-        return TViewModel::field(index, name); \
-} \
-\
-    Q_INVOKABLE void filter(const QString& key, const QVariant& value) { \
-        TViewModel::filter(key, value); \
-} \
-\
-    Q_INVOKABLE void loadMore(int offset, int limit) { \
-        TViewModel::loadMore(offset, limit); \
-}
+    void emit_dataChanged(const QModelIndex& topLeft, const QModelIndex& bottomRight, const QVector<int>& roles = QVector<int>()) override { emit dataChanged(topLeft, bottomRight, roles); } \
+    void emit_errorOccurred(const QString& message) override { emit errorOccurred(message); } \
+    void emit_countChanged() override { emit countChanged(); } \
+    TM_QML_VM(Type, ItemType)
 
-
-
-#define TM_QML_VM2(T, TItemType)                                               \
-public:                                                                       \
-    using TViewModel::TViewModel;                                             \
-                                                                              \
-    ::ai::tambo::tmodeler::Tlist<T> all() {                                                          \
-        return TViewModel::all();                                             \
-}                                                                         \
-                                                                              \
-    Q_INVOKABLE QVariantMap data(int index) {                                 \
-        return TViewModel::data(index);                                       \
-}                                                                         \
-                                                                              \
-    Q_INVOKABLE bool create(const QVariantMap& data) {                        \
-        return TViewModel::create(data);                                      \
-}                                                                         \
-                                                                              \
-    Q_INVOKABLE bool update(int index, const QVariantMap& data) {            \
-        return TViewModel::update(index, data);                               \
-}                                                                         \
-                                                                              \
-    Q_INVOKABLE bool remove(int index) {                                      \
-        return TViewModel::remove(index);                                     \
-}                                                                         \
-                                                                              \
-    Q_INVOKABLE int count() const {                                           \
-        return TViewModel::count();                                           \
-}                                                                         \
-                                                                              \
-    Q_INVOKABLE void refresh() {                                              \
-        TViewModel::refresh();                                                \
-}                                                                         \
-                                                                              \
-    Q_INVOKABLE QObject* get(int index) {                                     \
-        return TViewModel::get<TItemType>(index);                             \
-}
-
-
-#endif // TVM_HPP
+#define TM_QML_VM2(Type, ItemType) TM_QML_VM(Type, ItemType)

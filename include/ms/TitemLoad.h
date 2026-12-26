@@ -7,32 +7,6 @@
  *
  * SPDX-License-Identifier: EPL-2.0
  */
-
 #pragma once
 
-#include <string>
-#include <any>
-#include <sstream>
-#include <iostream>
-
-#include <vector>
-
-#include "ms/TFilterBuilder.h"
-
-namespace ai::tambo::tmodeler {
-
-template <typename... Ts>
-class Tms;
-
-template <typename... Ts>
-class TitemLoad {
-public:
-    static Tlist<Ts...> get(std::shared_ptr<Tms<Ts...>> tms, std::shared_ptr<TFilterBuilder> builder);
-};
-
-} // namespace ai::tambo::tmodeler
-
-// Packages alignés sur TModeler Kotlin (ai.tambo.tmodeler.*) : même chemin qu'en Kotlin, ex. ai::tambo::tmodeler::ms::TitemLoad
-namespace ai::tambo::tmodeler::ms {
-    using ::ai::tambo::tmodeler::TitemLoad;
-}
+#include "Tms.h"

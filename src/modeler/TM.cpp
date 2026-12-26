@@ -13,15 +13,9 @@
 
 namespace ai::tambo::tmodeler {
 
-TM::Builder::Builder(){}
+TModeler& TM::getInstance() { return TModeler::getInstance(); }
 
-TModeler& TM::getInstance() {
-    return TModeler::getInstance();
-}
-
-TModeler& TM::Builder::getInstance() {
-    return TModeler::getInstance();
-}
+TModeler& TM::Builder::getInstance() { return TModeler::getInstance(); }
 
 TM::Builder& TM::Builder::type(DbType v) {
     getInstance()._dbType = v;

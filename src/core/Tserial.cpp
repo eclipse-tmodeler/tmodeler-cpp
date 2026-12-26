@@ -7,109 +7,44 @@
  *
  * SPDX-License-Identifier: EPL-2.0
  */
+#include "core/Tserial.h"
 
-#include "core/Tclass.h"
-
-#include <iostream>
-
-#include <nlohmann/json.hpp>
-
-#include "core/Tob.hpp"
-#include "field/TField.hpp"
+#include "core/Json.h"
+#include "field/base/BaseField.h"
 
 namespace ai::tambo::tmodeler {
 
-void Tserial::deserialize(const Json& j, const char* fname, int& field) { j.at(fname).get_to(field); }
-void Tserial::deserialize(const Json& j, const char* fname, bool& field) { j.at(fname).get_to(field); }
-void Tserial::deserialize(const Json& j, const char* fname, double& field) { j.at(fname).get_to(field); }
-void Tserial::deserialize(const Json& j, const char* fname, std::string& field) { j.at(fname).get_to(field); }
-void Tserial::deserialize(const Json& j, const char* fname, Json& field) { j.at(fname).get_to(field); }
-
-//void Tserial::serialize(Json& j, const char* fname, std::any& field) { j[fname] = field; }
-void Tserial::serialize(Json& j, const char* fname, int& field) { j[fname] = field; }
-void Tserial::serialize(Json& j, const char* fname, bool& field) { j[fname] = field; }
-void Tserial::serialize(Json& j, const char* fname, double& field) { j[fname] = field; }
-void Tserial::serialize(Json& j, const char* fname, std::string& field) { j[fname] = field; }
-void Tserial::serialize(Json& j, const char* fname, Json& field) { j[fname] = field; }
-
-
-
-
-// Désérialisation de std::any (type simple)
-void Tserial::deserialize(const Json& j, const char* key, std::any& field) {
-    if (j.contains(key)) {
-        if (field.type() == typeid(int)) {
-            deserialize(j, key, std::any_cast<int&>(field));
-        }
-        else if (field.type() == typeid(int*)) {
-            deserialize(j, key, *std::any_cast<int*>(field));
-        }
-        else if (field.type() == typeid(bool)) {
-            deserialize(j, key, std::any_cast<bool&>(field));
-        }
-        else if (field.type() == typeid(bool*)) {
-            deserialize(j, key, *std::any_cast<bool*>(field));
-        }
-        else if (field.type() == typeid(double)) {
-            deserialize(j, key, std::any_cast<double&>(field));
-        }
-        else if (field.type() == typeid(double*)) {
-            deserialize(j, key, *std::any_cast<double*>(field));
-        }
-        else if (field.type() == typeid(std::string)) {
-            deserialize(j, key, std::any_cast<std::string&>(field));
-        }
-        else if (field.type() == typeid(std::string*)) {
-            deserialize(j, key, *std::any_cast<std::string*>(field));
-        }
-        else if (field.type() == typeid(Json)) {
-            deserialize(j, key, std::any_cast<Json&>(field));
-        }
-        else if (field.type() == typeid(Json*)) {
-            deserialize(j, key, *std::any_cast<Json*>(field));
-        }
-        else {
-            if (j.at(key).is_string())
-            {
-                std::string& s = std::any_cast<std::string&>(field);
-                deserialize(j, key, s);
-            }
-        }
-    }
+Tany cell(const Json& v) {
+    if (v.is_null()) return Tany();
+    if (v.is_string()) return Tany(v.get<std::string>());
+    if (v.is_boolean()) return Tany(static_cast<std::int64_t>(v.get<bool>() ? 1 : 0));
+    if (v.is_number_float()) return Tany(v.get<double>());
+    if (v.is_number()) return Tany(v.get<std::int64_t>());
+    return Tany(v.dump(-1, ' ', false, Json::error_handler_t::replace));
 }
 
-// Sérialisation de std::any (type simple)
-void Tserial::serialize(Json& j, const char* key, std::any field) {
-    if (field.type() == typeid(int)) {
-        serialize(j, key, std::any_cast<int&>(field));
+Json toJsonValue(const Tany& v) {
+    if (auto i = std::get_if<std::int64_t>(&v)) return Json(*i);
+    if (auto d = std::get_if<double>(&v)) return Json(*d);
+    if (auto s = std::get_if<std::string>(&v)) return Json(*s);
+    return Json();
+}
+
+void Tserial::serialize(Json& json, const std::string& key, const BaseField& field) const {
+    const Tany& v = field.getValue();
+    if (absent(v)) return;
+    const auto* text = field.isJson() ? std::get_if<std::string>(&v) : nullptr;
+    if (!text) {
+        json[key] = toJsonValue(v);
+        return;
     }
-    else if (field.type() == typeid(int*)) {
-        serialize(j, key, *std::any_cast<int*>(field));
-    }
-    else if (field.type() == typeid(bool)) {
-        serialize(j, key, std::any_cast<bool&>(field));
-    }
-    else if (field.type() == typeid(bool*)) {
-        serialize(j, key, *std::any_cast<bool*>(field));
-    }
-    else if (field.type() == typeid(double)) {
-        serialize(j, key, std::any_cast<double&>(field));
-    }
-    else if (field.type() == typeid(double*)) {
-        serialize(j, key, *std::any_cast<double*>(field));
-    }
-    else if (field.type() == typeid(std::string)) {
-        serialize(j, key, std::any_cast<std::string&>(field));
-    }
-    else if (field.type() == typeid(std::string*)) {
-        serialize(j, key, *std::any_cast<std::string*>(field));
-    }
-    else if (field.type() == typeid(Json)) {
-        serialize(j, key, std::any_cast<Json&>(field));
-    }
-    else if (field.type() == typeid(Json*)) {
-        serialize(j, key, *std::any_cast<Json*>(field));
-    }
+    Json inner = Json::parse(*text, nullptr, false);
+    json[key] = inner.is_discarded() ? Json() : std::move(inner);
+}
+
+void Tserial::deserialize(const Json& json, const std::string& key, BaseField& field) const {
+    const auto it = json.find(key);
+    if (it != json.end() && !it->is_null()) field.setValue(cell(*it));
 }
 
 } // namespace ai::tambo::tmodeler

@@ -11,29 +11,33 @@
 #pragma once
 
 #include <QObject>
+#include <QPointer>
 #include <QVariantMap>
+
 #include "TViewModel.hpp"
 
 namespace ai::tambo::tmodeler {
 
-
-template<typename T>
+/** Une ligne d'un [TViewModel], tenue par QML : elle suit son objet, même quand il change de place. */
+template <typename T>
 class TItem : public QObject {
-
 public:
-    explicit TItem(QObject* parent = nullptr)
-        : QObject(parent), m_index(-1), m_viewModel(nullptr) {}
-
+    explicit TItem(QObject* parent = nullptr) : QObject(parent), m_index(-1) {}
     TItem(int index, TViewModel<T>* viewModel, QObject* parent = nullptr)
-        : QObject(parent), m_index(index), m_viewModel(viewModel) {}
+        : QObject(parent), m_index(index), m_viewModel(viewModel), _key(viewModel ? viewModel->keyAt(index) : 0) {}
 
-    QVariantMap get() const { return m_viewModel->data(m_index); }
-
-    void set(const QVariantMap& data) { m_viewModel->update(m_index, data); }
+    QVariantMap get() const { return m_viewModel ? m_viewModel->data(place()) : QVariantMap(); }
+    void set(const QVariantMap& data) { if (m_viewModel) m_viewModel->update(place(), data); }
 
 protected:
+    /** Où est son objet maintenant ; -1 s'il n'est plus dans la liste. */
+    int place() const { return _key ? m_viewModel->indexOf(static_cast<int>(_key)) : m_index; }
+
     int m_index;
-    TViewModel<T>* m_viewModel;
+    QPointer<TViewModel<T>> m_viewModel;
+
+private:
+    std::int64_t _key = 0;
 };
 
 } // namespace ai::tambo::tmodeler

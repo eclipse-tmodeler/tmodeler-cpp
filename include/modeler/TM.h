@@ -8,12 +8,10 @@
  * SPDX-License-Identifier: EPL-2.0
  */
 
-#ifndef TM_H
-#define TM_H
+#pragma once
 
-#include <string>
 #include <memory>
-
+#include <string>
 #include "TMProvider.h"
 
 namespace ai::tambo::tmodeler {
@@ -22,33 +20,25 @@ class TModeler;
 
 class TM {
 public:
-    // Type de base de données
     enum class DbType { SQLITE, MYSQL, POSTGRESQL };
 
-    // Pattern Builder pour configurer TModeler
+    /** Les réglages communs du démarrage : `TModeler::initialize(TM::DbType::SQLITE, "db/", "boutique").host(…).getInstance()`. */
     class Builder {
     public:
-        Builder();
-
         Builder& type(DbType v);
         Builder& dbDir(const std::string& v);
         Builder& dbName(const std::string& v);
         Builder& mediaDir(const std::string& v);
         Builder& host(const std::string& v);
         Builder& provider(std::unique_ptr<TMProvider> v);
-
         TModeler& getInstance();
     };
 
     static TModeler& getInstance();
 };
 
-
 } // namespace ai::tambo::tmodeler
 
-// Packages alignés sur TModeler Kotlin (ai.tambo.tmodeler.*) : même chemin qu'en Kotlin, ex. ai::tambo::tmodeler::modeler::TM
 namespace ai::tambo::tmodeler::modeler {
     using ::ai::tambo::tmodeler::TM;
 }
-
-#endif // TM_H

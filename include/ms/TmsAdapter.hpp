@@ -7,26 +7,6 @@
  *
  * SPDX-License-Identifier: EPL-2.0
  */
-
 #pragma once
 
-#include "core/Tob.hpp"
-
-namespace ai::tambo::tmodeler {
-
-class TtableField;
-
-class TmsAdapter
-{
-public:
-    static bool setup(Tclass* modelClass);
-
-    static std::vector<TtableField> tableFields(Tclass* modelClass);
-};
-
-} // namespace ai::tambo::tmodeler
-
-// Packages alignés sur TModeler Kotlin (ai.tambo.tmodeler.*) : même chemin qu'en Kotlin, ex. ai::tambo::tmodeler::ms::TmsAdapter
-namespace ai::tambo::tmodeler::ms {
-    using ::ai::tambo::tmodeler::TmsAdapter;
-}
+#include "Tms.h"

@@ -7,33 +7,6 @@
  *
  * SPDX-License-Identifier: EPL-2.0
  */
-
 #pragma once
 
-#include <string>
-#include <any>
-#include <sstream>
-#include <iostream>
-
-#include <vector>
-
-#include "ms/TFilterBuilder.h"
-
-namespace ai::tambo::tmodeler {
-
-template <typename... Ts>
-class Tms;
-
-template <typename... Ts>
-class TitemDelete {
-public:
-    template <typename T>
-    static int del(std::shared_ptr<Tms<Ts...>> tms, std::shared_ptr<TFilterBuilder> builder, Tlist<T> instances);
-};
-
-} // namespace ai::tambo::tmodeler
-
-// Packages alignés sur TModeler Kotlin (ai.tambo.tmodeler.*) : même chemin qu'en Kotlin, ex. ai::tambo::tmodeler::ms::TitemDelete
-namespace ai::tambo::tmodeler::ms {
-    using ::ai::tambo::tmodeler::TitemDelete;
-}
+#include "Tms.h"

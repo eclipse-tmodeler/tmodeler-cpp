@@ -7,165 +7,159 @@
  *
  * SPDX-License-Identifier: EPL-2.0
  */
-
 #pragma once
 
-#include <iostream>
+#include <functional>
+#include <memory>
+#include <stdexcept>
 #include <string>
-
-#include <iostream>
-#include <sstream>
-#include <iomanip>
-#include <chrono>
+#include <tuple>
+#include <type_traits>
 #include <vector>
-#include <string>
-#include <unordered_map>
 
-#include "Tclass.h"
-#include "Treflexion.h"
-#include "Tserial.h"
-
-#define DEFAULT_TIME_FORMAT "%Y-%m-%dT%H:%M:%SZ" 
+#include "JsonReader.h"
+#include "Log.h"
+#include "TobGb.h"
+#include "Ttime.h"
+#include "Treflector.h"
 
 namespace ai::tambo::tmodeler {
 
-class Tob : public Treflexion{
-protected:
-    Tserial _serializer;
-private:
-    Tclass _class = Tclass(*this, nullptr);
-
-    Json toJson(Tserial& serializer);
-    Json toJson(Tserial& serializer, AnyList fields);
-    void fromJson(Tserial& serializer, Json jsonObj, AnyList fields);
-
+/** La base des classes écrites par l'application, avec les outils pour des listes d'objets. */
+class Tob : public TobGb {
 public:
-    void fromJson(Tserial& serializer, Json jsonObj);
+    using TobGb::data;
+    using TobGb::parse;
+    using TobGb::clazz;
 
-    virtual Tserial* serial_() {
-        _serializer = instance<Tserial>();
-        return &_serializer;
-    }
-
-    virtual Tserial& serial() {
-        _serializer = instance<Tserial>();
-        return _serializer;
-    }
-
-    virtual Tclass& clazz() {
-        _class.fields({
-            });
-        return _class;
-    };
-
-    virtual Tclass* clazz2() {
-        _class.fields({
-            });
-        return &_class;
-    };
-
-    Tclass* _class3;
-    virtual Tclass* clazz3() {
-        _class3 = new Tclass(*this, nullptr);
-        _class3->fields({
-            });
-        return _class3;
-    };
+    /** La classe [T], sans avoir d'objet. */
+    template <typename T>
+    static Tclass& clazz() { return Treflector::of<T>(); }
 
     template <typename T>
-    static Tclass& clazz() {
-        return instance<T>().clazz();
-    };
-
-    void parse(const std::string& jsonStr);
-    std::string data();
-
-
-
-    template<typename T>
-    static std::string data(std::vector<T>& objects);
-    template<typename T>
-    static std::vector<T> parse(const std::string& jsonStr);
-    //
-    template<typename... Ts>
-    static std::vector<std::tuple<Ts...>> parseTuples(const std::string& jsonStr);
-
-    template<typename T>
+    static std::string data(const std::vector<T>& objects, const std::vector<std::string>* includes = nullptr, const std::vector<std::string>* excludes = nullptr);
+    template <typename T>
     static std::string data(const std::vector<T*>& objects);
-    template<typename T>
-    static std::vector<T*> parse_ptr(const std::string& jsonStr);
 
-    virtual bool equals();
-    virtual std::string toString();
+    template <typename T>
+    static std::vector<T> parse(const std::string& json, bool isDeepLinkResolve = true);
+    template <typename T>
+    static std::vector<T*> parse_ptr(const std::string& json);
+    template <typename... Ts>
+    static std::vector<std::tuple<Ts...>> parseTuples(const std::string& json, bool isDeepLinkResolve = true);
 
-    template<typename T>
-    static T* ptr();
+    /** Objet par objet, sans tout charger en mémoire : `Tob::parseSequence<Road>(json, [](Road& r) { … })`. */
+    template <typename T, typename F>
+    static void parseSequence(const std::string& json, F each);
+    template <typename T>
+    static std::vector<T> parseList(const std::string& json);
+    /** La même chose pour la liste rangée sous une clé. */
+    template <typename T, typename F>
+    static void parseSequenceForKey(const std::string& json, const std::string& key, F each);
 
-    template<typename T>
-    static T& instance();
+    template <typename T>
+    static T* ptr() { static T* o = new T(); return o; }
+    template <typename T>
+    static T& instance() { static T o; return o; }
+    template <typename T>
+    static T init() { return T(); }
 
-    template<typename T>
-    static T init();
-};
-
-class Log {
-public:
-    static int level;
-
-    static void r(const std::string& i);
-
-    static void d(const std::string& i);
-
-    static void i(const int i, const std::string& s);
+private:
+    /** Donne chaque objet d'une liste JSON à [each] ; rien si le texte est illisible. */
+    static void read(const std::string& json, const std::function<void(const Json&)>& each);
+    static void readRows(const std::string& json, std::size_t width, const std::function<void(const std::vector<const Json*>&)>& each);
 };
 
 template <typename T>
-struct to {
-    T value;
-
-    explicit to(const std::any& v);
-
-    operator T() const;
-};
-
+std::string Tob::data(const std::vector<T>& objects, const std::vector<std::string>* includes, const std::vector<std::string>* excludes) {
+    static_assert(std::is_base_of_v<TobGb, T>, "TModeler : cet objet doit heriter de Tob ou de TModel");
+    std::string r = "[";
+    for (const T& o : objects) r += (r.size() == 1 ? "" : ",") + o.data(includes, excludes);
+    return r + "]";
+}
 
 template <typename T>
-std::string str(const T& v);
+std::string Tob::data(const std::vector<T*>& objects) {
+    std::string r = "[";
+    for (const T* o : objects) if (o) r += (r.size() == 1 ? "" : ",") + o->data();
+    return r + "]";
+}
 
+template <typename T>
+std::vector<T> Tob::parse(const std::string& json, bool isDeepLinkResolve) {
+    static_assert(std::is_base_of_v<TobGb, T>, "TModeler : cet objet doit heriter de Tob ou de TModel");
+    std::vector<T> r;
+    read(json, [&](const Json& o) {
+        r.emplace_back();
+        r.back().deepLinkResolve(isDeepLinkResolve);
+        r.back().parse(o);
+    });
+    return r;
+}
 
-template<typename T, typename... Args>
-std::vector<T> list(Args&&... args);
+template <typename T>
+std::vector<T*> Tob::parse_ptr(const std::string& json) {
+    std::vector<T*> r;
+    read(json, [&](const Json& o) {
+        r.push_back(new T());
+        r.back()->parse(o);
+    });
+    return r;
+}
 
-template<typename T, typename... Args>
-std::vector<T*> list(Args*... args);
+template <typename... Ts>
+std::vector<std::tuple<Ts...>> Tob::parseTuples(const std::string& json, bool isDeepLinkResolve) {
+    std::vector<std::tuple<Ts...>> r;
+    readRows(json, sizeof...(Ts), [&](const std::vector<const Json*>& row) {
+        r.emplace_back();
+        std::apply([&](auto&... o) {
+            std::size_t i = 0;
+            ((o.deepLinkResolve(isDeepLinkResolve), o.parse(*row[i++])), ...);
+        }, r.back());
+    });
+    return r;
+}
 
+template <typename T, typename F>
+void Tob::parseSequence(const std::string& json, F each) {
+    for (JsonReader reader(json); reader.hasNext();) {
+        T o;
+        o.parse(reader.nextObject());
+        each(o);
+    }
+}
 
+template <typename T>
+std::vector<T> Tob::parseList(const std::string& json) {
+    std::vector<T> r;
+    parseSequence<T>(json, [&](T& o) { r.push_back(std::move(o)); });
+    return r;
+}
 
+template <typename T, typename F>
+void Tob::parseSequenceForKey(const std::string& json, const std::string& key, F each) {
+    for (JsonKeyArrayReader reader(json, key); reader.hasNext();) {
+        T o;
+        o.deepLinkResolve(false);
+        o.parse(reader.nextObject());
+        each(o);
+    }
+}
 
-// Liste des formats possibles
-const std::vector<std::string> time_formats = {
-    "%Y-%m-%d %H:%M:%S",   // 2025-04-02 14:30:00
-    "%Y-%m-%d",            // 2025-04-02
-    "%d/%m/%Y %H:%M:%S",   // 02/04/2025 14:30:00
-    "%d-%m-%Y",            // 02-04-2025
-    "%m/%d/%Y %I:%M %p",   // 04/02/2025 02:30 PM
-    "%H:%M:%S",            // 14:30:00
-    "%H:%M",               // 14:30
-    "%I:%M %p",            // 02:30 PM
-    "%Y-%m-%dT%H:%M:%SZ"   // 2025-04-02T14:30:00Z (ISO 8601 sans fuseau)
-};
+/** Le texte d'un nombre ou d'un texte. */
+template <typename T>
+std::string str(const T& v) {
+    if constexpr (std::is_arithmetic_v<T>) return std::to_string(v);
+    else return std::string(v);
+}
 
-// Convertit une chaîne en `std::chrono::system_clock::time_point`
-std::chrono::system_clock::time_point str2time(const std::string& dateStr);
-
-// Convertit un `std::chrono::system_clock::time_point` en chaîne de caractères
-std::string time2str(const std::chrono::system_clock::time_point& tp, const std::string& format = DEFAULT_TIME_FORMAT);
+template <typename T, typename... Args>
+std::vector<T> list(Args&&... args) { return { std::forward<Args>(args)... }; }
+template <typename T, typename... Args>
+std::vector<T*> list(Args*... args) { return { args... }; }
 
 } // namespace ai::tambo::tmodeler
 
-// Packages alignés sur TModeler Kotlin (ai.tambo.tmodeler.*) : même chemin qu'en Kotlin, ex. ai::tambo::tmodeler::core::Log
 namespace ai::tambo::tmodeler::core {
-    using ::ai::tambo::tmodeler::Log;
     using ::ai::tambo::tmodeler::Tob;
-    using ::ai::tambo::tmodeler::to;
 }

@@ -7,4 +7,6 @@
  *
  * SPDX-License-Identifier: EPL-2.0
  */
+#pragma once
 
+#include "../field/operation/Top.h"

@@ -7,21 +7,16 @@
  *
  * SPDX-License-Identifier: EPL-2.0
  */
-
 #pragma once
 
-#include <any>
-#include <string>
-#include <chrono>
-#include <vector>
-
-#include "field/TField.hpp"
-#include "field/TIntField.hpp"
-#include "field/TFloatField.hpp"
-#include "field/TTextField.hpp"
-#include "field/TBoolField.hpp"
-#include "field/TTimeField.hpp"
-#include "field/TJsonField.hpp"
-#include "field/TModelField.hpp"
-#include "field/TListField.hpp"
-#include "field/GeoField.hpp"
+#include "advanced/BoolField.h"
+#include "advanced/EnumField.h"
+#include "advanced/EnumsField.h"
+#include "advanced/GeoField.h"
+#include "advanced/JsonField.h"
+#include "advanced/ListField.h"
+#include "advanced/ModelField.h"
+#include "advanced/TimeField.h"
+#include "common/FloatField.h"
+#include "common/IntField.h"
+#include "common/TextField.h"

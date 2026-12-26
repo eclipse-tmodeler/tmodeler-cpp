@@ -10,107 +10,46 @@
 
 #pragma once
 
-#include <string>
-
-#include "field/TFields.hpp"
-#include "ms/Tms.h"
-#include "model/TMserializer.h"
-
-
-#define TMClass ::ai::tambo::tmodeler::Tclass::with(*this)
-#define TModelSuper &(TModel::clazz())
-#define TMSuper(T) &(T::clazz())
-#define TM_super(T) &(T::clazz())
-
-#define TM_SCHEMA(CLASSNAME, PACKAGE, ...) \
-private: \
-    ::ai::tambo::tmodeler::Tclass _class = TMClass; \
-public: \
-    static ::ai::tambo::tmodeler::Tms<CLASSNAME> tms; \
-    ::ai::tambo::tmodeler::Tclass& clazz() override { \
-        return _class.super(TModelSuper).package(PACKAGE).fields(__VA_ARGS__); \
-    }
-
-#define TM_MANAGER(CLASSNAME) \
-    ::ai::tambo::tmodeler::Tms<CLASSNAME> CLASSNAME::tms;
-
-#define TM_SCHEMA_EXPLICIT(SUPERCLASS, CLASSNAME, PACKAGE, ...) \
-private: \
-    ::ai::tambo::tmodeler::Tclass _class = TMClass; \
-public: \
-    static ::ai::tambo::tmodeler::Tms<CLASSNAME> tms; \
-    ::ai::tambo::tmodeler::Tclass& clazz() override { \
-        return _class.super(SUPERCLASS).package(PACKAGE).fields(__VA_ARGS__); \
-    }
-
-#define TM_SERIAL(SERIAL_EXPR) \
-protected: \
-    ::ai::tambo::tmodeler::TMserial _serializer = SERIAL_EXPR; \
-public: \
-    ::ai::tambo::tmodeler::Tserial& serial() override { \
-        return _serializer; \
-    }
-
-
-
-
-
+#include "../field/advanced/BoolField.h"                    // de quoi écrire un modèle, quels que soient ses champs
+#include "../field/advanced/EnumField.h"
+#include "../field/advanced/EnumsField.h"
+#include "../field/advanced/JsonField.h"
+#include "../field/advanced/ListField.h"
+#include "../field/advanced/ModelField.h"
+#include "../field/advanced/TimeField.h"
+#include "../field/common/FloatField.h"
+#include "../field/common/IntField.h"
+#include "../field/common/TextField.h"
+#include "TModelGb.h"
 
 namespace ai::tambo::tmodeler {
 
-template <typename T>
-class TModel : public Tob{
-    TM_SCHEMA_EXPLICIT(TMSuper(Tob), T, "", TF(id), TF(_id), TF(meta))
-    TM_SERIAL(TMserial())
-
-    Tms<T> _tms;
-
-    IntField id;
-    IntField _id = init<IntField>().primaryKey().autoIncrement().notNull();
-    JsonField meta = init<JsonField>();
-
-    virtual const IntField& key() const{ return _id; }
-    virtual IntField& key() { return _id; }
-    virtual std::string keyName() { return TF(_id).first;}
-
-    int save();
-    int create();
-    int update();
-    int del();
-
-    void clone();
-    void reset();
-
-    virtual bool isCreated();
-    virtual bool saveOnLinking();
-
-    virtual bool isNull();
-    virtual void null(bool v);
-    virtual bool empty();
-
-
-    bool operator==(const TModel<T>& v) const{
-        if (key().empty() || v.key().empty())
-        {
-            return false;
-        }
-        return key().get() == v.key().get();
-    }
-
-    bool operator==(const int k) const {
-        if (key().empty())
-        {
-            return false;
-        }
-        return key().get() == k;
-    }
-private:
-    bool _null = false;
+/**
+ * Un modèle : une classe dont les objets vivent dans une base, et au serveur si on le demande.
+ *
+ *     class Product : public TModel<Product> {
+ *         TM_SCHEMA(Product, "models.shops", TF(name), TF(price))
+ *         TextField name = TextField().notNull();
+ *         FloatField price;
+ *     };
+ *     TM_MANAGER(Product)                         // une seule fois, dans un fichier .cpp
+ *
+ *     Product p;
+ *     p.name = "Riz";
+ *     p.save();
+ */
+template <class T>
+class TModel : public TModelOf<T, TModelGb> {
+public:
+    using TModelGb::del;
+    /** Le supprime au serveur ; [result] reçoit sa réponse. */
+    T& serveDelete(std::function<void(const T*)> result = nullptr) { this->gb().serveDelete({ this->_id.get() }, this->one(std::move(result))); return this->me(); }
+    template <class F, std::enable_if_t<std::is_invocable_v<F&, const T*>, int> = 0>
+    T& del(F&& result) { return serveDelete(std::forward<F>(result)); }
 };
 
 } // namespace ai::tambo::tmodeler
 
-// Packages alignés sur TModeler Kotlin (ai.tambo.tmodeler.*) : même chemin qu'en Kotlin, ex. ai::tambo::tmodeler::model::TModel
 namespace ai::tambo::tmodeler::model {
     using ::ai::tambo::tmodeler::TModel;
 }

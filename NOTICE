@@ -22,10 +22,7 @@ SQLite 3.49.1 (public domain) - included as source in dependencies/sqlite
 GoogleTest 1.14.0 (BSD-3-Clause) - fetched at build time, tests only
   https://github.com/google/googletest
 
-wxWidgets >= 3.2 (wxWindows Library Licence) - tests/viewer only, not linked into the library
-  https://www.wxwidgets.org/
-
-Qt (LGPL-3.0 / GPL / commercial) - optional, used only by adapters/Qt
+Qt (LGPL-3.0 / GPL / commercial) - optional, used only by adapters/Qt, examples/qt and tests/qt
   https://www.qt.io/
 
 SpatiaLite (MPL-1.1 / GPL-2.0+ / LGPL-2.1+) - optional, loaded dynamically at run time

@@ -7,51 +7,58 @@
  *
  * SPDX-License-Identifier: EPL-2.0
  */
-
 #pragma once
 
-#include <vector>
+#include <algorithm>
+#include <cstddef>
 #include <string>
+#include <vector>
 
-#include "core/Tob.hpp"
+#include "../core/Json.h"
 
-namespace ai::tambo::tmodeler {
+/** De quoi lire et changer un `Json` sans connaître nlohmann ; gardé de la v1.0.0. */
+namespace ai::tambo::tmodeler::json_utils {
 
-namespace json_utils {
+inline Json parse(const std::string& s) { Json j = Json::parse(s, nullptr, false); return j.is_discarded() ? Json() : j; }
+inline std::string dump(const Json& j) { return j.dump(); }
+inline std::string str(const Json& j, int indent = 0) { try { return j.dump(indent); } catch (const Json::exception&) { return {}; } }
+inline std::string pretty(const Json& j, int indent = 4) { return j.dump(indent); }
 
-    Json parse(const std::string& s);
-    std::string dump(const Json& j);
-    std::string str(const Json& j, int indent = 0);
-    std::string pretty(const Json& j, int indent = 4);
+inline bool isObject(const Json& j) { return j.is_object(); }
+inline bool isArray(const Json& j) { return j.is_array(); }
+inline bool isNull(const Json& j) { return j.is_null(); }
+inline bool isString(const Json& j) { return j.is_string(); }
+inline bool isBool(const Json& j) { return j.is_boolean(); }
+inline bool isNumber(const Json& j) { return j.is_number(); }
 
-    // Type checks
-    bool isObject(const Json& j);
-    bool isArray(const Json& j);
-    bool isNull(const Json& j);
-    bool isString(const Json& j);
-    bool isBool(const Json& j);
-    bool isNumber(const Json& j);
+inline std::size_t size(const Json& j) { return j.size(); }
+inline bool empty(const Json& j) { return j.empty(); }
+inline bool contains(const Json& j, const std::string& key) { return j.is_object() && j.contains(key); }
+inline bool contains(const Json& j, const Json& value) { return j.is_array() && std::find(j.begin(), j.end(), value) != j.end(); }
 
-    // Object/array access
-    Json get(const Json& j, const std::string& key);
-    Json at(const Json& j, size_t index);
-    void put(Json& j, const std::string& key, const Json& val);
-    void add(Json& j, const Json& val);
+inline Json get(const Json& j, const std::string& key) { return contains(j, key) ? j.at(key) : Json(); }
+inline Json at(const Json& j, std::size_t index) { return j.is_array() && index < j.size() ? j.at(index) : Json(); }
+inline void put(Json& j, const std::string& key, const Json& val) { if (!j.is_object()) j = Json::object(); j[key] = val; }
+inline void add(Json& j, const Json& val) { if (!j.is_array()) j = Json::array(); j.push_back(val); }
 
-    // Query
-    size_t size(const Json& j);
-    bool empty(const Json& j);
-    bool contains(const Json& j, const std::string& key);
-    bool contains(const Json& j, const Json& value);
-    std::vector<std::string> keys(const Json& j);
-    std::vector<Json> values(const Json& j);
+inline std::vector<std::string> keys(const Json& j) {
+    std::vector<std::string> r;
+    if (j.is_object()) for (auto i = j.begin(); i != j.end(); ++i) r.push_back(i.key());
+    return r;
+}
+inline std::vector<Json> values(const Json& j) {
+    std::vector<Json> r;
+    if (j.is_structured()) for (const Json& v : j) r.push_back(v);
+    return r;
+}
 
-    // Modification
-    void remove(Json& j, const std::string& key);
-    void remove(Json& j, size_t index);
-    void remove(Json& j, const Json& value);
-    void merge(Json& j1, const Json& j2, bool overwrite = true);
+inline void remove(Json& j, const std::string& key) { if (j.is_object()) j.erase(key); }
+inline void remove(Json& j, std::size_t index) { if (j.is_array() && index < j.size()) j.erase(index); }
+inline void remove(Json& j, const Json& value) {
+    if (!j.is_array()) return;
+    const auto it = std::find(j.begin(), j.end(), value);
+    if (it != j.end()) j.erase(it);
+}
+inline void merge(Json& j1, const Json& j2, bool /*overwrite*/ = true) { j1.merge_patch(j2); }
 
-} // namespace json_utils
-
-} // namespace ai::tambo::tmodeler
+} // namespace ai::tambo::tmodeler::json_utils

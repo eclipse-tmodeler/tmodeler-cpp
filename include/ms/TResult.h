@@ -7,36 +7,6 @@
  *
  * SPDX-License-Identifier: EPL-2.0
  */
-
 #pragma once
 
-#include <string>
-#include <vector>
-#include <optional>
-#include "core/Tob.hpp"
-
-
-/*
- * T query Result
- *
- */
-namespace ai::tambo::tmodeler {
-
-class TqResult {
-public:
-    enum class TStatus {
-        DONE,
-        NOT_FOUND
-    };
-
-public:
-    TqResult::TStatus status = TqResult::TStatus::DONE;
-    std::string data = "";
-};
-
-} // namespace ai::tambo::tmodeler
-
-// Packages alignés sur TModeler Kotlin (ai.tambo.tmodeler.*) : même chemin qu'en Kotlin, ex. ai::tambo::tmodeler::ms::result::TqResult
-namespace ai::tambo::tmodeler::ms::result {
-    using ::ai::tambo::tmodeler::TqResult;
-}
+#include "result/TqResult.h"

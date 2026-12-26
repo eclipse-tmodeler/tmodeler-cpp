@@ -36,13 +36,14 @@ In practice, this helps teams build business-oriented applications faster by rel
 
 ## Main Capabilities of the C++ Version
 
-- Typed model definition through `TModel<T>` and `TM_SCHEMA(...)`
-- Full CRUD and centralized management through `Tms<T>`
-- Composed filters, joins, grouping, and aggregations
-- Inter-thread and inter-module observers
-- JSON fields, lists, relations, and model inheritance
-- Geospatial support with `GeoField`
-- MVVM integration with Qt/QML adapters
+- Typed models with `TModel<T>` and `TM_SCHEMA(...)`, managed by `Model::tms`
+- Filters, sorts, automatic merge of 2 to 5 models, and calculations done by the database
+- Rules on fields and models: `check`, `notNull`, `unique`, and `onDelete`
+- Flows that load long lists page by page: `TFlow` (one model), `TFlowX` (several models)
+- Observers, threads (`TGate`), JSON fields, lists, relations, geometries (`GeoField`)
+- Qt/QML adapter: a table or a flow in a QML list
+
+Version 2.0.0 does what TModeler Kotlin does, with the same names. Synchronization, security and AI are extension points: they are off until an engine is plugged in.
 
 ---
 
@@ -64,11 +65,12 @@ This demo shows how TModeler can be used with an **MVVM** architecture in **Qt/Q
 
 ## Repository Content
 
-- `include/`: framework headers (`core`, `db`, `field`, `model`, `modeler`, `ms`)
-- `src/`: C++ engine implementations
-- `adapters/`: Qt/QML and Web adapters
-- `assets/`: internal visuals and demos
-- `tests/`: unit tests and usage scenarios
+- `include/`, `src/`: the library (`#include <TModeler.h>` gives all of it)
+- `adapters/`: Qt/QML adapter
+- `examples/qt`: a small Qt program that shows everything in one window
+- `docs/guide.md`: the complete guide (queries, rules, flows, QML, moving from 1.0.0)
+- `tests/`: unit tests, Qt adapter tests, installation test
+- `tests-communs/`: test cases shared with the Kotlin version
 
 ---
 
@@ -85,25 +87,34 @@ The official project repository is now:
 
 - `https://github.com/eclipse-tmodeler/tmodeler-cpp`
 
-Example integration with `FetchContent`:
+Downloaded by CMake:
 
 ```cmake
 include(FetchContent)
-
-FetchContent_Declare(
-    TModeler
+FetchContent_Declare(TModeler
     GIT_REPOSITORY https://github.com/eclipse-tmodeler/tmodeler-cpp.git
-    GIT_TAG v1.0.0
-)
-
+    GIT_TAG v2.0.0)
 FetchContent_MakeAvailable(TModeler)
 
-target_link_libraries(${PROJECT_NAME}
-    PRIVATE TModeler::TModeler
-)
+target_link_libraries(app PRIVATE TModeler::TModeler)
 ```
 
-Always pin a release tag (`v1.0.0`), never `main`. TModeler is built from source by CMake the first time, with the compiler of your project (GCC, Clang, MinGW, MSVC), then cached. The Qt/QML adapter is available as the `TModelerQtAdapter` target.
+Installed on the computer:
+
+```bash
+cmake -S tmodeler-cpp -B build -DCMAKE_BUILD_TYPE=Release -DTMODELER_BUILD_TESTS=OFF
+cmake --build build --config Release
+cmake --install build --prefix /opt/tmodeler
+```
+
+```cmake
+find_package(TModeler 2.0 REQUIRED)            # cmake … -DCMAKE_PREFIX_PATH=/opt/tmodeler
+target_link_libraries(app PRIVATE TModeler::TModeler)
+```
+
+Always pin a release tag, never `main`. Tested compilers: MinGW 13.1, Visual Studio 2022, GCC 13. The Qt/QML adapter is the `TModeler::TModelerQtAdapter` target. The options (`TMODELER_SYSTEM_SQLITE`…) are in [the guide](docs/guide.md#33-options).
+
+**Coming from 1.0.0?** Models are written as before, but a new local database is needed: read [From 1.0.0 to 2.0.0](docs/guide.md#11-from-100-to-200) first. The tag `v1.0.0` stays as it is.
 
 ### Namespaces
 
@@ -123,7 +134,7 @@ The macros (`TM_SCHEMA`, `TM_MANAGER`, `TF`, `TM_QML_VM`...) work from any names
 
 ### Geospatial Dependencies
 
-- **Windows**: copy the required TModeler binaries next to your executable.
+- **Windows**: put `mod_spatialite.dll` and the DLLs it needs next to your executable (not part of this repository).
 - **Linux**: install SpatiaLite with:
 
 ```bash
@@ -135,316 +146,136 @@ sudo apt install spatialite-bin libsqlite3-mod-spatialite
 
 ## Quick Start
 
-Before using models, initialize TModeler and the required databases.
+`#include <TModeler.h>` gives the whole library. A file that only needs one part compiles faster with that part:
+`<model/TModel.h>` to write models, `<scheduler/TFlowX.h>` for a flow.
 
 ```cpp
-TModeler::start()
-    .dbReady([]()
-    {
-        // Data management starts here
-    })
-    .init(Tdb::Builder()
-        .type(Tdb::Type::SQLITE)
-        .dbDir("/tmp/sql")
-        .dbName("test.db")
-        .accept("models.shops")
-        .accept("models.users")
-        .get())
-    .init(Tdb::Builder()
-        .type(Tdb::Type::SQLITE)
-        .host("localhost")
-        .dbName("test2.db")
-        .get());
+// models.h
+#include <TModeler.h>
+using namespace ai::tambo::tmodeler;
+
+class Author : public TModel<Author> {
+    TM_SCHEMA(Author, "app.books", TF(name), TF(country))      // its name, its package, its fields
+    TextField name = TextField().notNull();
+    TextField country;
+};
+
+class Book : public TModel<Book> {
+    TM_SCHEMA(Book, "app.books", TF(title), TF(pages), TF(author))
+    TextField title = TextField().notNull();
+    IntField pages = IntField().check([](auto& it) { return it >= 1; });
+    ModelField<Author> author = ModelField<Author>().onDelete(TF::RESTRICT);
+};
 ```
 
-> This initialization is required before using any TModeler models, including in tests.
+```cpp
+// models.cpp: one line per model, in ONE source file
+#include "models.h"
+TM_MANAGER(Author)
+TM_MANAGER(Book)
+```
+
+A field declared in the class but missing from `TM_SCHEMA` stops the program at its first use, with the name of the
+class: write it with `TF(...)`, or with `TM_IGNORE(...)` when it must not be stored.
+
+```cpp
+// once, when the program starts
+TModeler::start().init(Tdb::Builder().type(Tdb::Type::SQLITE).dbDir("data").dbName("books.db").accept("app.books").get());
+
+Author mariama;
+mariama.name = "Mariama Bâ";
+mariama.country = "Sénégal";
+mariama.save();                                                  // creates the row; saved again, it updates it
+
+Book book;
+book.title = "Une si longue lettre";
+book.pages = 165;
+book.author = mariama;
+book.save();
+
+const Book same = Book::tms.get(book._id.get());                 // one object, by its local key
+std::cout << same.title.get() << ", " << same.author.get().name.get();
+for (const Book& b : Book::tms.all()) { /* … */ }
+book.del();
+```
+
+`save()`, `update()` and `del()` give the number of objects written: 0 means refused. Several objects:
+`Tlist<Book> all; all.add(b1); all.add(b2); all.save();`, all of them or none.
 
 ---
 
-## Modeling with `TModel`
-
-All models inherit from `TModel<T>` and declare their schema with `TM_SCHEMA(...)`.
-
-### Simple Model Example
+## Queries: filter, merge, compute
 
 ```cpp
-class Client : public TModel<Client> {
-    TM_SCHEMA(Client, "models.shops", TF(name), TF(age), TF(height), TF(dob), TF(friends))
+// filter, then sort: `+` ascending, `-` descending
+Book b;                                                          // b stands for each book in the query
+const Tlist<Book> big = Book::tms.with(b).filter(b.pages > 200 && b.title.like("%lettre%")).order(-b.pages);
 
-    TextField name;
-    IntField age;
-    FloatField height;
-    TimeField dob = init<TimeField>().format(TF::DATE);
-    ListField<Client> friends;
-};
+// a filter alone needs no variable
+const Tlist<Book> thick = Book::tms.filter([](auto& b) { return b.pages > 200; });
 
-// In a .cpp file to expose the static manager Client::tms
-TM_MANAGER(Client)
+// two models in one query: TModeler finds the link between them
+for (const auto& [b, a] : Book::tms.merge(Author::tms, [](auto& s, auto& b, auto& a) {
+         s.order = +b.title; s.size = 25;
+         return a.country == "Sénégal";
+     }))
+    std::cout << b.title.get() << " by " << a.name.get() << "\n";
+
+// computed by the database, without loading the books
+const auto pages = Book::tms.calc(Author::tms, [](auto& s, auto& b, auto& a) {
+    s.filter = a.country == "Sénégal";
+    return b.pages.sum();
+}).value();                                                      // empty when there is no book
+const std::int64_t many = Book::tms.count([](auto& b) { return b.pages > 200; });
 ```
 
-### Model Relationships
-
-```cpp
-class Product : public TModel<Product> {
-    TM_SCHEMA(Product, "models.shops", TF(name))
-
-    TextField name;
-};
-TM_MANAGER(Product)
-
-class Cmd : public TModel<Cmd> {
-    TM_SCHEMA(Cmd, "models.shops", TF(client), TF(product))
-
-    ModelField<Client> client;
-    ModelField<Product> product;
-};
-TM_MANAGER(Cmd)
-```
-
-### Advanced Example
-
-```cpp
-class Familly : public TModel<Familly> {
-    TM_SCHEMA(Familly, "models.group", TF(name))
-
-    TextField name;
-};
-TM_MANAGER(Familly)
-
-class Person : public TModel<Person> {
-    TM_SCHEMA(Person, "models.users",
-        TF(name), TF(design), TF(ratio), TF(empty),
-        TF(dob), TF(update_at),
-        TF(myFamilly), TF(bigFamilly), TF(friends))
-
-    TextField name;
-    TextField design;
-    FloatField ratio;
-    BoolField empty;
-    TimeField dob = init<TimeField>().format(TF::DATE);
-    TimeField update_at = init<TimeField>().format(TF::DATE_TIME);
-    ModelField<Person> myFamilly = init<ModelField<Person>>().onDelete(TF::CASCADE);
-    ModelField<Familly> bigFamilly = init<ModelField<Familly>>().onDelete(TF::CASCADE);
-    ListField<Person> friends = init<ListField<Person>>();
-    GeoField location = GeoField().spatialIndex(true);
-};
-TM_MANAGER(Person)
-```
+A merge without a partner gives an empty object: `a.isNull()`. A link that TModeler cannot choose alone (two links
+between the same models) is an error that names them; `s.on = b.author;` chooses.
 
 ---
 
-## CRUD and Data Management
+## Rules and refusals
 
-Each model exposes a static `Tms<T>` manager through `Model::tms`.
+A rule is written on the field (`check`, `notNull`, `unique`, `len`…) or on the model, when it speaks of several fields:
 
 ```cpp
-Client cl1, cl2, cl3;
-Product pr1, pr2;
-Cmd cm1, cm2;
+Visit::tms.check([](auto& v) { return v.end > v.start; });
+Visit::tms.unique([](auto& v) { return v.room && v.day; });       // the two together never repeat
+```
 
-Client::tms.clear();
-Product::tms.clear();
-Cmd::tms.clear();
+An object that breaks a rule is not written, and neither is anything saved with it. The reason goes to the log, or to
+the function you give:
 
-if (Client::tms.all().empty()) {
-    cl1.name = "Lambda";
-    cl1.age = 15;
-    cl1.height = 1.70;
-    cl1.dob = "2010-01-01";
-    cl1.save();
-
-    cl2.name = "Sigma";
-    cl2.save();
-
-    cl3.name = "Omega";
-    cl3.save();
-
-    cl1.friends = { &cl2, &cl3 };
-    cl1.save();
-}
-
-if (Product::tms.all().empty()) {
-    pr1.name = "Chicken";
-    pr2.name = "Fish";
-    pr1.save();
-    pr2.save();
-}
-
-if (Cmd::tms.all().empty()) {
-    cm1.client = cl1;
-    cm1.product = pr1;
-    cm1.save();
-
-    cm2.client = cl1;
-    cm2.product = pr2;
-    cm2.save();
-}
-
-Log::d("Client:\n" + Client::tms.all().data());
-Log::d("Product:\n" + Product::tms.all().data());
-Log::d("Cmd:\n" + Cmd::tms.all().data());
+```cpp
+TGate::dataAwait([](const std::exception& e) { std::cout << e.what(); },       // Book.pages = 0 : règle pages >= 1
+                 [] { Book b; b.title = "Empty"; b.pages = 0; b.save(); });
 ```
 
 ---
 
-## Filters, Joins, and Aggregations
-
-The engine provides an expressive DSL to build composed queries.
+## Observers
 
 ```cpp
-namespace Expr {
-    inline Person p{};
-    inline Client cl{};
-    inline Cmd cm{};
-}
-
-using Expr::cl;
-using Expr::cm;
-using Expr::p;
-
-auto filter = Person::tms.with(p).filter(
-    (p.dob >= "2000-11-04") &&
-    (p.name != "Lambda") &&
-    (p._id >>= {186, 187})
-);
-
-auto grouped = Client::tms.with(cl)
-    .filter(cl._id > 0)
-    .order(+cl.name)
-    .group(cl.name)
-    .filter(cl._id.count() == 2);
-
-Tlist<Client, Cmd> join = Client::tms.with<Cmd>(cl, cm)
-    .join(JoinType::LEFT)
-    .filter(cm.client == cl)
-    .filter(cm.client == nullptr)
-    .order(-cl.dob)
-    .group(cl._id)
-    .filter(cl._id.count() <= 2);
-```
-
-### Available Operators
-
-| Operator | Meaning |
-|---|---|
-| `==`, `!=`, `>`, `<`, `>=`, `<=` | Standard comparisons |
-| `&&`, `||`, `!` | Logical combinations |
-| `%` | `LIKE`-style search |
-| `>>=` | Membership test (`IN`) |
-| `== nullptr` | Null value test |
-| `.count()` | Count aggregate |
-
----
-
-## Observers and CRUD Events
-
-TModeler allows observing data changes to react in real time from interfaces, services, or application workflows.
-
-```cpp
-Tms<Client> tms;
-
-tms.onSave([](auto keys) {
-    Log::d("onSave...\n" + Client::tms.get(keys).data());
-});
-
-tms.onCreate([](auto keys) {
-    Log::d("onCreate...\n" + Client::tms.get(keys).data());
-});
-
-tms.onUpdate([](auto keys) {
-    Log::d("onUpdate...\n" + Client::tms.get(keys).data());
-});
-
-tms.onDelete([](auto keys) {
-    Log::d("onDelete...\n" + vectorToString(keys));
-});
-
-tms.onModelChange([](auto keys) {
-    Log::d("onModelChange...\n" + vectorToString(keys));
-});
+Book::tms.onModelChange([](const KeysType& keys) { /* the books that changed */ });
 ```
 
 ---
 
-## Geospatial Data
+## Qt/QML
 
-Geospatial support is based on `GeoField`, with spatial indexing, intersection filters, distance, azimuth, and other dedicated operations.
-
-```cpp
-auto filter = Geo::tms.with(g0)
-    .lazy()
-    .filter(g0.loc.index(p1) && g0.loc.intersects(p1))
-    .group(g0.title)
-    .filter(g0._id.count() >= 2)
-    .build();
-
-Log::d(filter.data());
-```
+`TViewModel` puts the table of a model in a QML list, `TFlowViewModel` a flow that loads while scrolling. See [the guide](docs/guide.md#8-qml-a-table-in-a-list) and the program in `examples/qt`.
 
 ---
 
-## UI Integration with Qt/QML
+## Tests
 
-Qt adapters allow connecting a `TViewModel` to a QML interface using an MVVM architecture.
-
-```cpp
-class Client : public TModel<Client> {
-    TM_SCHEMA(Client, "models.shops", TF(name), TF(email), TF(friends))
-
-    TextField name;
-    TextField email;
-    ListField<Client> friends;
-};
-
-class ClientItem : public TItem<Client> {
-    Q_OBJECT
-    TM_QML_ITEM
-};
-
-class ClientViewModel : public TViewModel<Client> {
-    Q_OBJECT
-    TM_QML_VM(Client, ClientItem)
-};
+```bash
+cmake -S . -B build -G Ninja
+cmake --build build
+ctest --test-dir build --output-on-failure
 ```
 
-```qml
-property var item: clientModel.get(index)
-
-Row {
-    spacing: 10
-    anchors.verticalCenter: parent.verticalCenter
-
-    Text {
-        text: item.data.name + " (" + item.data.email + ")"
-        font.bold: index === listView.currentIndex
-    }
-}
-
-Button {
-    text: "Update"
-    enabled: selectedIndex >= 0
-    onClicked: {
-        let item = clientModel.get(selectedIndex)
-        let current = item.data
-        current.name = nameInput.text
-        current.email = emailInput.text
-        item.data = current
-        nameInput.text = ""
-        emailInput.text = ""
-        selectedIndex = -1
-    }
-}
-```
-
----
-
-## Tests and Examples
-
-To explore concrete scenarios, see in particular:
-
-- `tests/TestsTM.cpp`
-- `tests/modelsTM.cpp`
-- `tests/ViewerApp.cpp`
+The Qt adapter tests are built when Qt is found (`-DCMAKE_PREFIX_PATH=<Qt>/6.9.0/gcc_64`).
 
 ---
 

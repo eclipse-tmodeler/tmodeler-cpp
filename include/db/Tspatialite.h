@@ -7,31 +7,6 @@
  *
  * SPDX-License-Identifier: EPL-2.0
  */
-
 #pragma once
 
-#include <string>
-
-#include "Tsqlite.h"
-
-namespace ai::tambo::tmodeler {
-
-class TspatialiteDriver : public TsqliteDriver {
-public:
-
-    bool ensureSpatialMetadataInitialized();
-
-    bool open(const std::string& dbName) override;
-    void close() override;
-    bool dropTable(const std::string& tableName) override; 
-};
-
-
-void test_sqlite_and_spatialite();
-
-} // namespace ai::tambo::tmodeler
-
-// Packages alignés sur TModeler Kotlin (ai.tambo.tmodeler.*) : même chemin qu'en Kotlin, ex. ai::tambo::tmodeler::db::TspatialiteDriver
-namespace ai::tambo::tmodeler::db {
-    using ::ai::tambo::tmodeler::TspatialiteDriver;
-}
+#include "TspatialiteDriver.h"

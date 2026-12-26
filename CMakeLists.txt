@@ -7,170 +7,107 @@
 # SPDX-License-Identifier: EPL-2.0
 
 cmake_minimum_required(VERSION 3.24)
-project(TModeler LANGUAGES C CXX)
+project(TModeler VERSION 2.0.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
-
 set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
 
-# Pour une meilleure compatibilité cross-plateforme
 include(GNUInstallDirs)
-
-# Activer les tests unitaires
-enable_testing()
-
-# 📥 Dépendances externes via FetchContent
 include(FetchContent)
 
-# Projet principal ou récupéré par un autre projet (FetchContent, add_subdirectory, vcpkg) : 18/12/2026
+# Projet principal, ou récupéré par un autre (FetchContent, add_subdirectory, vcpkg, Conan).
 option(TMODELER_BUILD_TESTS "Construire les tests de TModeler" ${PROJECT_IS_TOP_LEVEL})
+option(TMODELER_BUILD_EXAMPLES "Construire le programme d'essai (Qt)" OFF)
 option(TMODELER_INSTALL "Règles d'installation de TModeler" ${PROJECT_IS_TOP_LEVEL})
+option(TMODELER_SYSTEM_SQLITE "Prendre SQLite chez vcpkg, Conan ou le système, au lieu de celui du dépôt" OFF)
+option(TMODELER_PCH "En-têtes précompilés : pour développer TModeler lui-même" OFF)
 
-# Répertoire partagé pour stocker les dépendances téléchargées (seulement si TModeler est le projet principal)
-if(PROJECT_IS_TOP_LEVEL)
-    # GNU & MinGw dedicated
-    #set(FETCHCONTENT_BASE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/external)
-    # MSVC dedicated
-    #set(FETCHCONTENT_BASE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/external2)
-    # Qtcreator MinGw dedicated
-    set(FETCHCONTENT_BASE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/external4)
-endif()
-
-# JSON
+# ---------------------------------------------------------------- nlohmann/json : celui qui est installé, téléchargé sinon
 if(NOT TARGET nlohmann_json::nlohmann_json)
-    FetchContent_Declare(
-        nlohmann_json
+    if(TMODELER_INSTALL)
+        set(JSON_Install ON CACHE BOOL "TModeler installé l'emmène avec lui")
+    endif()
+    FetchContent_Declare(nlohmann_json
         GIT_REPOSITORY https://github.com/nlohmann/json.git
         GIT_TAG v3.11.2
-    )
+        FIND_PACKAGE_ARGS 3.11 CONFIG)
     FetchContent_MakeAvailable(nlohmann_json)
 endif()
 
-# GoogleTest
-if(TMODELER_BUILD_TESTS)
-    FetchContent_Declare(
-        googletest
-        GIT_REPOSITORY https://github.com/google/googletest.git
-        GIT_TAG v1.14.0
-    )
-    FetchContent_MakeAvailable(googletest)
+# ---------------------------------------------------------------- la bibliothèque
+file(GLOB_RECURSE TM_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp)
+file(GLOB_RECURSE TM_HEADERS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/include/*.h ${CMAKE_CURRENT_SOURCE_DIR}/include/*.hpp ${CMAKE_CURRENT_SOURCE_DIR}/src/*.h)
+
+if(WIN32)
+    set(TM_KIND STATIC)                                         # une DLL aurait ses propres modèles, à côté de ceux du programme
 endif()
-
-# Fichiers source de la lib TModeler
-file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS
-    src/core/*.cpp
-    src/db/*.cpp
-    src/modeler/*.cpp
-    src/model/*.cpp
-    #src/matrix/*.cpp
-    src/field/*.cpp
-    src/ms/*.cpp
-)
-
-file(GLOB_RECURSE HEADERS CONFIGURE_DEPENDS 
-    ${CMAKE_CURRENT_SOURCE_DIR}/include/core/*.h*
-    ${CMAKE_CURRENT_SOURCE_DIR}/include/db/*.h*
-    ${CMAKE_CURRENT_SOURCE_DIR}/include/modeler/*.h*
-    ${CMAKE_CURRENT_SOURCE_DIR}/include/model/*.h*
-    #${CMAKE_CURRENT_SOURCE_DIR}/include/matrix/*.h*
-    ${CMAKE_CURRENT_SOURCE_DIR}/include/field/*.h*
-    ${CMAKE_CURRENT_SOURCE_DIR}/include/ms/*.h*
-)
-
-if(NOT SOURCES)
-    message(FATAL_ERROR "Aucun fichier source trouvé")
-endif()
-
-if(NOT HEADERS)
-    message(FATAL_ERROR "Aucun header trouvé")
-endif()
-
-#message(STATUS "Sources: ${SOURCES}")
-#message(STATUS "Headers: ${HEADERS}")
-
-# Ajout des fichiers SQLite à la bibliothèque TModeler
-list(APPEND SOURCES
-    ${CMAKE_CURRENT_SOURCE_DIR}/dependencies/sqlite/sqlite3.c
-)
-
-# Création de la bibliothèque
-add_library(TModeler ${SOURCES} ${HEADERS})
+add_library(TModeler ${TM_KIND} ${TM_SOURCES} ${TM_HEADERS})
 add_library(TModeler::TModeler ALIAS TModeler)
 
-# dedicated to Qtcreator build minGw
-target_compile_definitions(TModeler PRIVATE
-    _GLIBCXX_HAS_GTHREADS
-    _GLIBCXX_USE_WEAK_REF=0
-)
-
-# Lien vers la dépendance nlohmann/json
-target_link_libraries(TModeler PUBLIC nlohmann_json::nlohmann_json)
-
-# Lien vers SQLite sans exposer directement les fichiers SQLite
 target_include_directories(TModeler
     PUBLIC
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/dependencies/sqlite>
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-        $<INSTALL_INTERFACE:include>
+        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/tmodeler>
     PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/dependencies/sqlite
-)
+        ${CMAKE_CURRENT_SOURCE_DIR}/src)
+find_package(Threads REQUIRED)
+target_link_libraries(TModeler PUBLIC nlohmann_json::nlohmann_json Threads::Threads)
+target_compile_features(TModeler PUBLIC cxx_std_17)
+set_target_properties(TModeler PROPERTIES POSITION_INDEPENDENT_CODE ON VERSION ${PROJECT_VERSION} SOVERSION ${PROJECT_VERSION_MAJOR})
 
-# Désactiver les warnings SQLite en Release
-if(CMAKE_BUILD_TYPE STREQUAL "Release")
-    target_compile_definitions(TModeler PRIVATE NDEBUG)
+# SQLite, avec le chargement d'extensions (SpatiaLite) : celui du dépôt, ou celui d'un gestionnaire de paquets.
+if(TMODELER_SYSTEM_SQLITE)
+    find_package(SQLite3 3.24 REQUIRED)
+    target_link_libraries(TModeler PRIVATE SQLite::SQLite3)
+else()
+    target_sources(TModeler PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/dependencies/sqlite/sqlite3.c)
+    target_include_directories(TModeler PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/dependencies/sqlite)
+    target_compile_definitions(TModeler PRIVATE
+        SQLITE_THREADSAFE=1
+        SQLITE_ENABLE_FTS5
+        SQLITE_ENABLE_COLUMN_METADATA
+        SQLITE_ENABLE_RTREE)
+    target_link_libraries(TModeler PRIVATE ${CMAKE_DL_LIBS})
+endif()
+if(MSVC)
+    # Les sources sont en UTF-8, et les textes du programme aussi.
+    target_compile_options(TModeler PUBLIC $<$<COMPILE_LANGUAGE:CXX>:/utf-8 /bigobj /Zc:__cplusplus>)
+endif()
+if(TMODELER_PCH)
+    target_precompile_headers(TModeler PRIVATE $<$<COMPILE_LANGUAGE:CXX>:<nlohmann/json.hpp>> $<$<COMPILE_LANGUAGE:CXX>:<functional>> $<$<COMPILE_LANGUAGE:CXX>:<map>>)
+    set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/dependencies/sqlite/sqlite3.c PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 endif()
 
-# Définitions spécifiques SQLite
-target_compile_definitions(TModeler PRIVATE
-    SQLITE_THREADSAFE=1
-    SQLITE_ENABLE_FTS5
-    SQLITE_ENABLE_COLUMN_METADATA
-    SQLITE_ENABLE_RTREE
-)
+source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/src PREFIX "Source Files" FILES ${TM_SOURCES})
 
+# ---------------------------------------------------------------- l'installer : find_package(TModeler)
 if(TMODELER_INSTALL)
-    # Installation de la cible TModeler et de ses fichiers d'export
-    install(TARGETS TModeler nlohmann_json
-        EXPORT TModelerTargets
-        LIBRARY DESTINATION lib
-        ARCHIVE DESTINATION lib
-        RUNTIME DESTINATION bin
-        INCLUDES DESTINATION include
-    )
-
-    install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
-
-    install(EXPORT TModelerTargets
-        FILE TModelerTargets.cmake
-        NAMESPACE TModeler::
-        DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/TModeler
-    )
+    include(CMakePackageConfigHelpers)
+    set(TM_PACKAGE ${CMAKE_INSTALL_LIBDIR}/cmake/TModeler)
+    # Ses dossiers s'appellent `core`, `model`, `field`… : ils sont dans `include/tmodeler`, pour ne gêner aucune autre bibliothèque.
+    install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/tmodeler)
+    install(TARGETS TModeler EXPORT TModelerTargets
+        LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+        ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+    install(EXPORT TModelerTargets NAMESPACE TModeler:: DESTINATION ${TM_PACKAGE})
+    configure_package_config_file(cmake/TModelerConfig.cmake.in ${CMAKE_CURRENT_BINARY_DIR}/TModelerConfig.cmake INSTALL_DESTINATION ${TM_PACKAGE})
+    write_basic_package_version_file(${CMAKE_CURRENT_BINARY_DIR}/TModelerConfigVersion.cmake COMPATIBILITY SameMajorVersion)
+    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/TModelerConfig.cmake ${CMAKE_CURRENT_BINARY_DIR}/TModelerConfigVersion.cmake DESTINATION ${TM_PACKAGE})
 endif()
 
-# 📂 Organisation pour Visual Studio
-source_group("Source Files\\Core" REGULAR_EXPRESSION ".*/core/.*\\.cpp")
-source_group("Source Files\\db" REGULAR_EXPRESSION ".*/db/.*\\.cpp")
-source_group("Source Files\\Modeler" REGULAR_EXPRESSION ".*/modeler/.*\\.cpp")
-source_group("Source Files\\Model" REGULAR_EXPRESSION ".*/model/.*\\.cpp")
-#source_group("Source Files\\Matrix" REGULAR_EXPRESSION ".*/matrix/.*\\.cpp")
-source_group("Source Files\\Field" REGULAR_EXPRESSION ".*/field/.*\\.cpp")
-source_group("Source Files\\MS" REGULAR_EXPRESSION ".*/ms/.*\\.cpp")
-
-source_group("Header Files\\Core" REGULAR_EXPRESSION ".*/include/core/.*\\.h")
-source_group("Header Files\\db" REGULAR_EXPRESSION ".*/include/db/.*\\.h")
-source_group("Header Files\\Modeler" REGULAR_EXPRESSION ".*/include/modeler/.*\\.h")
-source_group("Header Files\\Model" REGULAR_EXPRESSION ".*/include/model/.*\\.h")
-#source_group("Header Files\\Matrix" REGULAR_EXPRESSION ".*/include/matrix/.*\\.h")
-source_group("Header Files\\Field" REGULAR_EXPRESSION ".*/include/field/.*\\.h")
-source_group("Header Files\\MS" REGULAR_EXPRESSION ".*/include/ms/.*\\.h")
-
-# 🔌 Adaptateur Qt (bibliothèque INTERFACE, sans dépendance à Qt) : cible TModelerQtAdapter
+# ---------------------------------------------------------------- Qt : cible TModelerQtAdapter, sans dépendance à Qt
 add_subdirectory(adapters/Qt)
 
-# 🔬 Tests
-if(TMODELER_BUILD_TESTS AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/CMakeLists.txt)
-    add_subdirectory(tests)
+# ---------------------------------------------------------------- les tests
+if(TMODELER_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests/unit)
+    add_subdirectory(tests/qt)
+endif()
+
+if(TMODELER_BUILD_EXAMPLES)
+    add_subdirectory(examples/qt)
 endif()

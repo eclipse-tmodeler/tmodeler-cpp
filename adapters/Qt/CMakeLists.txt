@@ -6,22 +6,15 @@
 #
 # SPDX-License-Identifier: EPL-2.0
 
-cmake_minimum_required(VERSION 3.24)
-
-project(TModelerQtAdapter LANGUAGES CXX)
-
-message(STATUS "🔧 Configuring Qt Adapter (TModelerQtAdapter)")
-
-# Crée une bibliothèque INTERFACE (pas de compilation, juste des propriétés)
+# Des en-têtes seulement : c'est le programme qui apporte son Qt.
 add_library(TModelerQtAdapter INTERFACE)
-
-# Définir le chemin des headers (assume: adapters/Qt/)
-set(TM_QT_ADAPTER_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
-
-# Inclure les headers publiquement (visible pour tous ceux qui linkent)
+add_library(TModeler::TModelerQtAdapter ALIAS TModelerQtAdapter)
 target_include_directories(TModelerQtAdapter INTERFACE
-    ${TM_QT_ADAPTER_INCLUDE_DIR}
-)
-
-# Link à la lib TModeler
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/tmodeler/adapters/Qt>)
 target_link_libraries(TModelerQtAdapter INTERFACE TModeler)
+
+if(TMODELER_INSTALL)
+    install(TARGETS TModelerQtAdapter EXPORT TModelerTargets)
+    install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/tmodeler/adapters/Qt FILES_MATCHING PATTERN "*.hpp")
+endif()

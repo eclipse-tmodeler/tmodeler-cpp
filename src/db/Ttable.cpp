@@ -7,350 +7,182 @@
  *
  * SPDX-License-Identifier: EPL-2.0
  */
-
 #include "db/Ttable.h"
 
-#include "field/TBaseField.h"
-#include "ms/Tlist.h"
+#include <algorithm>
+#include <cctype>
+#include <regex>
+
+#include "field/base/BaseField.h"
 
 namespace ai::tambo::tmodeler {
 
+namespace {
+
+std::string joined(const std::vector<std::string>& all, const std::string& between) {
+    std::string r;
+    for (const std::string& s : all) r += (r.empty() ? "" : between) + s;
+    return r;
+}
+
+std::string upper(std::string s) {
+    for (char& c : s) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    return s;
+}
+
+const std::string ACTION = "ON DELETE\\s+(CASCADE|SET NULL|SET DEFAULT|RESTRICT|NO ACTION)";
+
+} // namespace
+
+// ---------------------------------------------------------------- une colonne
+
 std::string TtableField::toScript() const {
-    std::ostringstream script;
-    script << _name << " " << _type;
-
-    if (_maxlen > 0) {
-        script << "(" << _maxlen << ")";
-    }
-
-    if (!_constraints.empty()) {
-        script << " " << _constraints;
-    }
-
-    if (_defaultValue.has_value()) {
-        script << " DEFAULT " << formatDefaultValue(_defaultValue);
-    }
-
-    return script.str();
+    std::string r = _name + " " + _type;
+    if (_maxlen > 0) r += "(" + std::to_string(_maxlen) + ")";
+    if (!_constraints.empty()) r += " " + _constraints;
+    if (!absent(_default)) r += " DEFAULT " + sqlLiteral(_default);
+    return r;
 }
 
-/*
- * Dans son adaptation (GeoField) doit tenir compte des variation spatial d'un base à l'autres
- *
- */
-std::string TtableField::toGeoScript(std::string tname) const { // sqlite dedicated
-    std::ostringstream script;
-
-    std::string _dim = "";
-    if (_geoDim==2)
-    {
-        _dim = "XY";
+std::string TtableField::toAddScript(const std::string& table) const {
+    std::string r = "ALTER TABLE " + table + " ADD COLUMN " + _name + " " + _type;
+    if (_maxlen > 0) r += "(" + std::to_string(_maxlen) + ")";
+    if (!absent(_default)) {
+        if (_constraints.find("NOT NULL") != std::string::npos) r += " NOT NULL";
+        return r + " DEFAULT " + sqlLiteral(_default);
     }
-    else if (_geoDim==3)
-    {
-        _dim = "XYZ";
-    }
-    if (_geoMeasure)
-    {
-        _dim += "M";
-    }
-
-    script << "SELECT AddGeometryColumn(" << "'" << tname << "', '" << _name << "', " << _geoSrid << ", '" << _geoType << "', '" << _dim << "');\n";
-
-    return script.str();
+    const std::string link = toForeignScript();
+    return link.empty() ? r : r + link.substr(link.find(')') + 1);
 }
 
-std::string TtableField::toGeoSpatialIndexScript(std::string tname) const { // sqlite dedicated
-    std::ostringstream script;
+std::string TtableField::toGeoScript(const std::string& table) const {
+    const std::string dim = std::string(_geoDim == 2 ? "XY" : _geoDim == 3 ? "XYZ" : "") + (_geoMeasure ? "M" : "");
+    return "SELECT AddGeometryColumn('" + table + "', '" + _name + "', " + std::to_string(_geoSrid) + ", '" + _geoType + "', '" + dim + "');\n";
+}
 
-    script << "SELECT CreateSpatialIndex(" << "'" << tname << "', '" << _name << "');\n";
+std::string TtableField::toGeoSpatialIndexScript(const std::string& table) const {
+    return "SELECT CreateSpatialIndex('" + table + "', '" + _name + "');\n";
+}
 
-    return script.str();
+std::string TtableField::toIndexScript(const std::string& table) const {
+    return "CREATE INDEX IF NOT EXISTS idx_" + table + "_" + _name + " ON " + table + " (" + _name + ")";
 }
 
 std::string TtableField::toForeignScript() const {
-    std::ostringstream script;
-
-    if (!_targetTable.empty() && !_targetField.empty()) {
-        script << "   FOREIGN KEY (" << _name << ")"
-            << " REFERENCES " << _targetTable << "(" << _targetField << ")";
-
-        if (!_onDelete.empty()) {
-            script << " ON DELETE " << _onDelete;
-        }
-    }
-
-    return script.str();
+    if (_targetTable.empty() || _targetField.empty()) return "";
+    return "   FOREIGN KEY (" + _name + ") REFERENCES " + _targetTable + "(" + _targetField + ")" + (_onDelete.empty() ? "" : " ON DELETE " + _onDelete);
 }
-
-bool TtableField::isGeo() const
-{
-    return _type == tf_str(TFtype::GEO);
-}
-
-bool TtableField::isSpatialIndex() const
-{
-    return _geoSpatialIndex;
-}
-
-
-TtableField& TtableField::name(const std::string& v) {
-    _name = v;
-    return *this;
-}
-
-TtableField& TtableField::type(const std::string& v) {
-    _type = v;
-    return *this;
-}
-
-TtableField& TtableField::defaultValue(const std::any& v) {
-    _defaultValue = v;
-    return *this;
-}
-
-TtableField& TtableField::constraints(const std::string& v) {
-    _constraints = v;
-    return *this;
-}
-
-TtableField& TtableField::maxlen(int v) {
-    _maxlen = v;
-    return *this;
-}
-
-TtableField& TtableField::targetTable(const std::string& v) {
-    _targetTable = v;
-    return *this;
-}
-
-TtableField& TtableField::targetField(const std::string& v) {
-    _targetField = v;
-    return *this;
-}
-
-TtableField& TtableField::onDelete(const std::string& v) {
-    _onDelete = v;
-    return *this;
-}
-
-TtableField& TtableField::geoType(const std::string& v) {
-    _geoType = v;
-    return *this;
-}
-
-TtableField& TtableField::geoSrid(int v) {
-    _geoSrid = v;
-    return *this;
-}
-
-TtableField& TtableField::geoDim(int v) {
-    _geoDim = v;
-    return *this;
-}
-
-TtableField& TtableField::geoMeasure(bool v) {
-    _geoMeasure = v;
-    return *this;
-}
-
-TtableField& TtableField::geoSpatialIndex(bool v) {
-    _geoSpatialIndex = v;
-    return *this;
-}
-
-std::string TtableField::formatDefaultValue(const std::any& value) const {
-    if (value.type() == typeid(std::string)) {
-        return "'" + std::any_cast<std::string>(value) + "'";
-    }
-    else if (value.type() == typeid(int)) {
-        return std::to_string(std::any_cast<int>(value));
-    }
-    else if (value.type() == typeid(double)) {
-        return std::to_string(std::any_cast<double>(value));
-    }
-    else if (value.type() == typeid(bool)) {
-        return std::any_cast<bool>(value) ? "TRUE" : "FALSE";
-    }
-    return "";
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-TtableDriver::TtableDriver() {}
-
-TtableDriver::TtableDriver(const std::string& name, const std::vector<TtableField>& fields, const std::vector<std::string>& primaryKeys)
-    : name(name), fields(fields), primaryKeys(primaryKeys) {}
 
 std::string TtableDriver::toScript() const {
-    std::ostringstream script;
-    script << "CREATE TABLE " << name << " (\n";
-
-    for (size_t i = 0; i < fields.size(); ++i) {
-        if (!fields[i].isGeo())
-        {
-            script << "   " << fields[i].toScript();
-            if (i != fields.size() - 1) {
-                script << ",\n";
-            }
-        }
-    }
-
-    if (primaryKeys.size() > 1) {
-        script << ",\n   PRIMARY KEY (" << join(primaryKeys, ", ") << ")";
-    }
-
-    std::vector<std::string> foreignKeys;
-    for (const auto& field : fields) {
-        std::string foreignScript = field.toForeignScript();
-        if (!foreignScript.empty()) {
-            foreignKeys.push_back(foreignScript);
-        }
-    }
-
-    for (size_t i = 0; i < foreignKeys.size(); ++i) {
-        script << ",\n" << foreignKeys[i];
-    }
-
-    script << "\n);";
-
-    // Add Geo
-    script << "\n";
-    for (size_t i = 0; i < fields.size(); ++i) {
-        if (fields[i].isGeo())
-        {
-            script << fields[i].toGeoScript(name);
-        }
-    }
-
-    // Add spatial Index
-    //script << "\n";
-    for (size_t i = 0; i < fields.size(); ++i) {
-        if (fields[i].isSpatialIndex())
-        {
-            script << fields[i].toGeoSpatialIndexScript(name);
-        }
-    }
-
-    return script.str();
+    std::vector<std::string> lines;
+    for (const TtableField& f : _fields) if (!f.isGeo()) lines.push_back("   " + f.toScript());
+    if (_keys.size() > 1) lines.push_back("   PRIMARY KEY (" + joined(_keys, ", ") + ")");
+    for (const TtableField& f : _fields) if (const std::string s = f.toForeignScript(); !s.empty()) lines.push_back(s);
+    std::string r = "CREATE TABLE " + _name + " (\n" + joined(lines, ",\n") + "\n);\n";
+    for (const TtableField& f : _fields) if (f.isGeo()) r += f.toGeoScript(_name);
+    for (const TtableField& f : _fields) if (f.isSpatialIndex()) r += f.toGeoSpatialIndexScript(_name);
+    return r;
 }
 
-void TtableDriver::addField(const TtableField& field) {
-    fields.push_back(field);
+// ---------------------------------------------------------------- les liens
+
+std::string TtableLink::tableOf(const std::string& script) {
+    static const std::regex name("CREATE TABLE (?:IF NOT EXISTS )?[\"`]?(\\w+)", std::regex::icase);
+    std::smatch m;
+    return std::regex_search(script, m, name) ? m[1].str() : "";
 }
 
-std::string TtableDriver::getName() const
-{
-    return name;
+std::vector<TtableLink> TtableLink::read(const std::string& script) {
+    static const std::regex foreign("FOREIGN KEY\\s*\\((\\w+)\\)\\s*REFERENCES\\s+(\\w+)\\s*\\(\\w*\\)\\s+" + ACTION, std::regex::icase);
+    static const std::regex added("(\\w+) INTEGER REFERENCES\\s+(\\w+)\\s*\\(\\w*\\)\\s+" + ACTION, std::regex::icase);          // colonne ajoutée après coup
+    static const std::regex state("\\b_state\\b");
+    const std::string table = tableOf(script);
+    const bool hasState = std::regex_search(script, state);
+    std::vector<TtableLink> r;
+    for (const std::regex* e : { &foreign, &added })
+        for (std::sregex_iterator m(script.begin(), script.end(), *e), end; m != end; ++m)
+            r.push_back({ table, (*m)[1].str(), (*m)[2].str(), upper((*m)[3].str()), hasState });
+    return r;
 }
 
-std::string TtableDriver::join(const std::vector<std::string>& elements, const std::string& delimiter) const {
-    std::ostringstream os;
-    for (size_t i = 0; i < elements.size(); ++i) {
-        os << elements[i];
-        if (i != elements.size() - 1) {
-            os << delimiter;
-        }
+// ---------------------------------------------------------------- une table
+
+Ttable::Ttable(TtableDriver driver) : _driver(std::move(driver)), _watchers(std::make_shared<Watchers>()) {
+    for (const TtableField& f : _driver.columns()) if (!f.isGeo() && !absent(f.defaultValue())) absents[f.name()] = f.defaultValue();
+}
+
+void Ttable::adopt(const Ttable* old) {
+    if (!old || old == this) return;
+    if (_watchers != old->_watchers) {
+        const std::vector<std::shared_ptr<TModelObserver>> mine = observers();
+        _watchers = old->_watchers;
+        std::lock_guard<std::mutex> g(_watchers->lock);
+        for (const auto& o : mine) if (std::find(_watchers->all.begin(), _watchers->all.end(), o) == _watchers->all.end()) _watchers->all.push_back(o);
     }
-    return os.str();
+    std::vector<std::vector<std::string>> all = old->groups;
+    for (const auto& g : groups) if (std::find(all.begin(), all.end(), g) == all.end()) all.push_back(g);
+    groups = std::move(all);
 }
 
+std::shared_ptr<Ttable> Ttable::copy() const {
+    auto r = std::make_shared<Ttable>(_driver);
+    r->content = content;
+    r->model = model;
+    r->adopt(this);
+    return r;
+}
 
+std::vector<TtableLink> Ttable::links() const {
+    const auto& all = _driver.columns();
+    const bool state = std::any_of(all.begin(), all.end(), [](const TtableField& f) { return f.name() == "_state"; });
+    std::vector<TtableLink> r;
+    for (const TtableField& f : all)
+        if (!f.onDelete().empty() && !f.targetTable().empty() && !BaseField::isCore(f.name())) r.push_back({ name(), f.name(), f.targetTable(), f.onDelete(), state });
+    return r;
+}
 
+std::string Ttable::groupScript(const std::vector<std::string>& columns) const {
+    return "CREATE INDEX IF NOT EXISTS idx_" + name() + "_" + joined(columns, "_") + " ON " + name() + " (" + joined(columns, ", ") + ")";
+}
 
+// ---------------------------------------------------------------- les abonnés
 
-
-
-
-
-
-Ttable::Ttable(const std::string& name, const std::vector<TtableField>& fields,
-    const std::vector<std::string>& primaryKeys)
-{
-    _driver = std::make_unique<TtableDriver>(name, fields, primaryKeys);
+std::vector<std::shared_ptr<TModelObserver>> Ttable::observers() const {
+    std::lock_guard<std::mutex> g(_watchers->lock);
+    return _watchers->all;
 }
 
 void Ttable::addObserver(const std::shared_ptr<TModelObserver>& observer) {
-    _observers.push_back(observer);
+    if (!observer) return;
+    std::lock_guard<std::mutex> g(_watchers->lock);
+    if (std::find(_watchers->all.begin(), _watchers->all.end(), observer) == _watchers->all.end()) _watchers->all.push_back(observer);
 }
 
 void Ttable::removeObserver(const std::shared_ptr<TModelObserver>& observer) {
-    /* T T T ::: IMPORTANT */
-    //_observers.erase(std::remove(_observers.begin(), _observers.end(), observer),_observers.end());
+    std::lock_guard<std::mutex> g(_watchers->lock);
+    auto& all = _watchers->all;
+    const auto it = std::find(all.begin(), all.end(), observer);
+    if (it != all.end()) all.erase(it);
 }
 
-void Ttable::notifyChange(KeysType keys) {
-    for (int i = 0; i < _observers.size(); i++)
-    {
-        if (_observers.at(i) != nullptr)
-        {
-            _observers.at(i)->onModelChange(keys);
-        }
-    }
+void Ttable::notifyChange(const KeysType& changed, bool onCreate, bool onUpdate, bool onDelete) {
+    KeysType keys = changed;
+    const auto all = observers();
+    if (onCreate) for (const auto& o : all) { o->onCreate(keys); o->onSave(keys); o->onModelChange(keys); }
+    if (onUpdate) for (const auto& o : all) { o->onUpdate(keys); o->onSave(keys); o->onModelChange(keys); }
+    if (onDelete) for (const auto& o : all) { o->onDelete(keys); o->onModelChange(keys); }
 }
 
-void Ttable::notifySave(KeysType keys) {
-    for (int i = 0; i < _observers.size(); i++)
-    {
-        if (_observers.at(i) != nullptr)
-        {
-            _observers.at(i)->onSave(keys);
-        }
-    }
-}
+void Ttable::notifyEmit(TBaseModel& item) { for (const auto& o : observers()) o->onEmit(item); }
 
-void Ttable::notifyCreate(KeysType keys) {
-    for (int i=0;i<_observers.size();i++)
-    {
-        if (_observers.at(i)!=nullptr)
-        {
-            _observers.at(i)->onCreate(keys);
-            _observers.at(i)->onSave(keys);
-            _observers.at(i)->onModelChange(keys);
-        }
-    }
-}
-
-void Ttable::notifyUpdate(KeysType keys) {
-    for (int i = 0; i < _observers.size(); i++)
-    {
-        if (_observers.at(i) != nullptr)
-        {
-            _observers.at(i)->onUpdate(keys);
-            _observers.at(i)->onSave(keys);
-            _observers.at(i)->onModelChange(keys);
-        }
-    }
-}
-
-void Ttable::notifyDelete(KeysType keys) {
-    for (int i = 0; i < _observers.size(); i++)
-    {
-        if (_observers.at(i) != nullptr)
-        {
-            _observers.at(i)->onDelete(keys);
-            _observers.at(i)->onModelChange(keys);
-        }
-    }
-}
-
-
-void Ttable::notifyChange(KeysType keys, bool onCreate, bool onUpdate, bool onDelete) {
-    if (onCreate) { notifyCreate(keys); }
-    if (onUpdate) { notifyUpdate(keys); }
-    if (onDelete) { notifyDelete(keys); }
+void Ttable::notifyServer(const KeysType& changed, const ResultCallback& res, const std::shared_ptr<RequestConfigBase>& config,
+    bool onServeCreate, bool onServeUpdate, bool onServeDelete, bool onServeRefresh) {
+    KeysType ids = changed;
+    const auto all = observers();
+    if (onServeCreate) for (const auto& o : all) o->onServeCreate(ids, res, config);
+    if (onServeUpdate) for (const auto& o : all) o->onServeUpdate(ids, res, config);
+    if (onServeDelete) for (const auto& o : all) o->onServeDelete(ids, res, config);
+    if (onServeRefresh) for (const auto& o : all) o->onServeRefresh(ids, res, config);
 }
 
 } // namespace ai::tambo::tmodeler

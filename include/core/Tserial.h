@@ -7,59 +7,35 @@
  *
  * SPDX-License-Identifier: EPL-2.0
  */
+#pragma once
 
-#ifndef Tserial_H
-#define Tserial_H
-
-#include <iostream>
 #include <string>
-#include <unordered_map>
-#include <functional>
-#include <variant>
 
-#include <nlohmann/json_fwd.hpp>
+#include "JsonFwd.h"
+#include "Tany.h"
 
 namespace ai::tambo::tmodeler {
 
-using Json = nlohmann::json;
-
 class BaseField;
-class Tob;
-class Tclass;
 
+/**
+ * Comment un champ s'écrit en JSON, et se relit. Une valeur absente ne s'écrit pas ; un `null` reçu ne change rien.
+ * On en écrit un autre pour changer la façon de faire d'une classe : `TM_SERIAL(MonSerial())`.
+ */
 class Tserial {
-private:
-    using FieldPair = std::pair<std::function<void(Json&)>, std::function<void(const Json&)>>;
-    using FieldMap = std::unordered_map<std::string, FieldPair>;
-
-    void deserialize(const Json& j, const char* fname, int& field);
-    void deserialize(const Json& j, const char* fname, bool& field);
-    void deserialize(const Json& j, const char* fname, double& field);
-    void deserialize(const Json& j, const char* fname, std::string& field);
-    void deserialize(const Json& j, const char* fname, Json& field);
-
-    void serialize(Json& j, const char* fname, int& field);
-    void serialize(Json& j, const char* fname, bool& field);
-    void serialize(Json& j, const char* fname, double& field);
-    void serialize(Json& j, const char* fname, std::string& field);
-    void serialize(Json& j, const char* fname, Json& field);
-
 public:
-
-    // Désérialisation de std::any (type simple)
-    virtual void deserialize(const Json& j, const char* key, std::any& field);
-
-    // Sérialisation de std::any (type simple)
-    virtual void serialize(Json& j, const char* key, std::any field);
+    virtual ~Tserial() = default;
+    virtual void serialize(Json& json, const std::string& key, const BaseField& field) const;
+    virtual void deserialize(const Json& json, const std::string& key, BaseField& field) const;
 };
 
+/** Une valeur JSON, telle que la base la garde : un objet ou une liste devient son texte. */
+Tany cell(const Json& v);
+/** L'inverse. */
+Json toJsonValue(const Tany& v);
 
 } // namespace ai::tambo::tmodeler
 
-// Packages alignés sur TModeler Kotlin (ai.tambo.tmodeler.*) : même chemin qu'en Kotlin, ex. ai::tambo::tmodeler::core::Json
 namespace ai::tambo::tmodeler::core {
-    using ::ai::tambo::tmodeler::Json;
     using ::ai::tambo::tmodeler::Tserial;
 }
-
-#endif // Tserial_H
